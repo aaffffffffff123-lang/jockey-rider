@@ -319,11 +319,42 @@ The original copyright header is also retained in the embedded script.
   .raceBig{display:block;width:max-content;margin:10px auto 0;padding:13px 38px;text-decoration:none;background:#2A2118;color:#FFE37A;box-shadow:0 8px 22px rgba(59,42,28,.35),inset 0 -4px 0 rgba(0,0,0,.35);position:relative;pointer-events:auto}
   .raceBig::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:repeating-linear-gradient(135deg,#F5C400 0 8px,#2A2118 8px 16px)}
   @media (max-width:640px){ .pkeys{bottom:calc(272px + env(safe-area-inset-bottom))} }   /* 4인 경주 버튼만큼 조작 안내를 위로 */
+
+  #login { width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0;color:var(--ink);overflow:auto;background:transparent }
+  #graphicsError[hidden]{display:none}
+  #graphicsError{z-index:45}
+  #login::backdrop { background:rgba(49,38,29,.48);backdrop-filter:blur(5px) }
+  #login .riderCard { margin:auto;width:min(390px,100%);max-height:none;overflow:visible;padding:24px }
+  .riderCard h2 { margin:14px 50px 0 0;font-size:clamp(23px,6vw,31px);line-height:1.15;letter-spacing:-.055em }
+  #loginClose { position:absolute;right:16px;top:14px;width:auto;min-height:40px;margin:0;padding:6px 10px;border-radius:4px;background:transparent;box-shadow:none;font-size:14px }
+  #riderForm label { display:block;margin-top:14px;font-size:14px;font-weight:800 }
+  #riderForm input { display:block;width:100%;margin-top:5px;padding:11px 12px;font:inherit;font-size:16px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:4px }
+  #riderForm input:focus { outline:2px solid var(--ink) }
+  #riderForm button { margin-top:8px }
+  #loginMsg:empty,.recent:empty { display:none }
+  .riderText,#linkRider,.modeBack { display:inline-block;margin:8px 0 0;width:auto;min-height:40px;padding:8px;background:transparent;color:var(--ink-soft);box-shadow:none;font-family:inherit;font-size:14px;font-weight:700;line-height:1.3;text-decoration:underline;text-underline-offset:3px }
+  #login [hidden],#riderStatus[hidden],body:not(.device-rider) #linkRider,.boardonly #linkRider,.boardonly .modeBack {display:none}
+  #riderStatus {position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#29251c;color:#fff;padding:10px 16px;border-radius:6px;font-size:14px;pointer-events:none;white-space:nowrap}
+  #over .card {max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+
+  .rideModes,.rideTools {display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+  .rideModes .startBtn {margin:0;width:clamp(125px,37vw,180px);padding:14px 8px;font-size:clamp(17px,4.5vw,22px);line-height:1.35;white-space:nowrap;overflow:hidden}
+  .rideTools {margin-top:8px;gap:4px}
+  .rideTools .rankBtn {margin:0;min-height:40px;padding:8px 12px}
+  @media(max-width:900px){.pkeys{left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:95vw}}
+  @media(max-height:450px){.heroHead{top:12px}.pkeys{display:none}.heroBottom{bottom:calc(8px + env(safe-area-inset-bottom))}}
 </style>
+<script src="rider-profile.js"></script>
 </head>
 <body>
 <!-- 화면 문구는 아래 hud / intro / over 세 블록 안에만 있습니다 -->
 <div id="app"></div>
+<div id="graphicsError" class="sheet" hidden>
+  <div class="card" role="alert"><h2>3D 화면을 열 수 없어요</h2>
+    <p class="sub">브라우저에서 WebGL을 사용할 수 없어요. 그래픽 가속을 켜거나 다른 브라우저에서 열어 주세요.</p>
+    <button type="button">다시 시도</button>
+  </div>
+</div>
 
 <div id="hud">
   <div class="speedbox">
@@ -356,12 +387,15 @@ The original copyright header is also retained in the embedded script.
 </div>
 
   <div class="heroBottom">
-    <button id="go" class="startBtn" type="button" disabled>장면 준비 중…</button>
-    <a class="startBtn raceBig" href="race.html">4인 경주</a>
-    <div class="startHint">터치 · 클릭 · Enter · Space</div>
-    <a class="rankBtn shopLink" href="race.html?shop=1">설비실</a>
-    <button id="rankBtn" class="rankBtn" type="button" style="margin-left:6px">랭킹 보기</button>
-    <button id="switchBtn" class="rankBtn" type="button" style="margin-left:6px">이름 변경</button>
+    <div class="rideModes">
+      <button id="go" class="startBtn" type="button" disabled>코스 준비 중…</button>
+      <a class="startBtn raceBig" href="race.html?start=1">4인 경주</a>
+    </div>
+    <div class="rideTools">
+      <a class="rankBtn shopLink" href="race.html?shop=1">설비실</a>
+      <button id="rankBtn" class="rankBtn" type="button">랭킹 보기</button>
+      <button id="switchBtn" class="rankBtn" type="button">라이더 불러오기</button>
+    </div>
   </div>
 
    <div class="pkeys">
@@ -377,32 +411,42 @@ The original copyright header is also retained in the embedded script.
     <div class="title" id="overTitle">기록</div>
     <div class="score"><b id="rScore">0</b><i>점수</i></div>
     <div class="detail" id="rDetail"></div>
-    <div class="bestline">내 최고 점수 <b id="rBest">0</b></div>
+    <div class="bestline">내 최고 점수 <b id="rBest">0</b><small id="deviceBest"></small></div>
     <div class="rank" id="rank">
       <input id="nick" maxlength="12" placeholder="닉네임" autocomplete="off">
-      <button id="submit" type="button">등록</button>
+      <button id="submit" type="button">랭킹 등록</button>
     </div>
     <div class="rankmsg" id="rankmsg"></div>
     <div class="board" id="board"></div>
-    <button id="again">다시</button>
+    <button type="button" id="linkRider">다른 기기에서도 이어하기</button>
+    <button id="again">다시 달리기</button>
+    <a class="modeBack" href="index.html">모드 선택으로</a>
   </div>
 </div>
 
-<div class="sheet hide" id="login">
-  <div class="card">
-    <div class="title">출근</div>
-    <div class="sub">이름과 숫자 4자리 비밀번호. 4인 경주와 같은 계정입니다 — 설비실에서 꾸민 옷과 강화한 부품을 그대로 씁니다.</div>
-    <div class="rank on loginRow" style="margin-top:16px"><input id="loginName" maxlength="12" placeholder="이름" autocomplete="off"><input id="loginPin" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="비밀번호" autocomplete="off"><button id="loginBtn" type="button">입장</button></div>
-    <div class="rankmsg" id="loginMsg"></div>
+<dialog class="sheet hide" id="login" aria-labelledby="riderTitle">
+  <div class="card riderCard">
+    <button type="button" id="loginClose" aria-label="닫기">닫기</button>
+    <h2 id="riderTitle">라이더 불러오기</h2>
+    <p class="sub" id="riderHint"></p>
+    <form id="riderForm" novalidate>
+      <label>라이더 이름<input id="loginName" maxlength="12" autocomplete="username" enterkeyhint="next"></label>
+      <label>비밀번호 · 숫자 4자리<input id="loginPin" type="password" maxlength="4" inputmode="numeric" autocomplete="current-password" enterkeyhint="done"></label>
+      <div class="rankmsg" id="loginMsg" role="status"></div>
+      <button id="loginBtn" type="submit">불러오기</button>
+    </form>
     <div class="recent" id="recentNames"></div>
+    <button class="riderText" type="button" id="changeRiderMode" hidden></button>
+    <button class="riderText" type="button" id="deviceRider" hidden>이 기기의 게스트로 돌아가기</button>
   </div>
-</div>
+</dialog>
+<div id="riderStatus" role="status" hidden></div>
 
 <div id="ending" class="hide">
   <div class="endInner">
     <div class="endScore" id="endScore"></div>
     <div class="endBtns">
-      <button id="endRank" type="button">기록 등록</button>
+      <button id="endRank" type="button">주행 결과</button>
       <button id="endAgain" type="button">다시</button>
     </div>
   </div>
@@ -9174,7 +9218,16 @@ function grad(x,z){
    2. 씬 / 조명 / 하늘
    ================================================================== */
 const app=document.getElementById("app");
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+} catch {
+  document.getElementById('intro').classList.add('hide');
+  const panel = document.getElementById('graphicsError');
+  panel.hidden = false;
+  panel.querySelector('button').onclick = () => location.reload();
+  return;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.autoClear=false;
@@ -12421,6 +12474,7 @@ addEventListener("mouseup",function(){ if(mouseDown){mouseDown=false;stickEnd();
 
 const keys={}; let spaceAt=0;
 addEventListener("keydown",function(e){
+  if(e.defaultPrevented || (e.target.closest?.("input, dialog") || (!running && e.target.closest?.("button, a"))) || document.querySelector(".sheet:not(.hide):not([hidden])"))return;
   if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();
   if((e.code==="Escape"||e.code==="KeyP")&&running&&!story.ending){togglePause();return;}
   if(gamePaused||story.ending)return;
@@ -12433,6 +12487,7 @@ addEventListener("keydown",function(e){
   syncKeys();
 });
 addEventListener("keyup",function(e){
+  if(e.target.closest?.("input, dialog") || document.querySelector(".sheet:not(.hide):not([hidden])")){keys[e.code]=false;return;}
   if(gamePaused||story.ending){keys[e.code]=false;return;}
   keys[e.code]=false;
   if(e.code==="Space"&&performance.now()-spaceAt<200){ kick(); P.hold=0; }
@@ -12653,10 +12708,11 @@ const SPEED_DISPLAY = 1.33;
 let introRenderedFrames=0,introReadyStarted=false,introCanStart=false;
 function markIntroFrameReady(){
   if(introReadyStarted||introEl.classList.contains("hide"))return;if(++introRenderedFrames<3)return;
-  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;goBtn.textContent="게임 시작";},900);
+  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;goBtn.textContent="혼자 달리기";},900);
 }
 function setPaused(v){
   if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';pauseBtn.setAttribute('aria-label',gamePaused?'계속하기':'일시정지');
+  if(!gamePaused && document.activeElement===pauseBtn)pauseBtn.blur();
   if(gamePaused){P.steerT=P.crouchT=0;P.hold=0;stickEl.classList.remove('on');touchId=null;mouseDown=false;}else{last=performance.now();audioStart();}
 }
 function togglePause(){setPaused(!gamePaused);}
@@ -12667,6 +12723,7 @@ function start(){
   endingEl.classList.remove("show");endingEl.classList.add("hide");
   reset();gamePaused=false;pauseBtn.classList.remove('paused');pauseBtn.textContent='Ⅱ';document.body.classList.add('game-on');
   introEl.classList.add("hide"); overEl.classList.add("hide");
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   hudEl.classList.add("on");
   running=true;worldInspectPaused=false; introPallet.visible=false;
   camInit=false;
@@ -12690,6 +12747,13 @@ function makeResult(done){
     carry:done?(P.pallets||0):0,got:P.palGot||0,smash:P.carSmash||0,lives:done?Math.max(0,P.maxLives-P.hits):0,
     top:Math.round(P.top*SPEED_DISPLAY),pallets:P.palMax,elapsed:Math.round((performance.now()-P.t0)/100)/10,date:date,up:upTotal()};
   r.score=runScore(r);
+  if(!WORLD_TOUR && career.profile){
+    const record=career.profile.story;
+    record.runs=(record.runs||0)+1;
+    record.done=(record.done||0)+(done?1:0);
+    record.best=Math.max(record.best||0,r.score);
+    profiles.save();
+  }
   return r;
 }
 function fmtTime(s){s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
@@ -12703,7 +12767,9 @@ function showResultCard(r){
   document.getElementById("rDetail").textContent=resultDetail(r);
   bestScore=Math.max(bestScore,r.score);
   try{ localStorage.setItem("jockey_best_score",String(bestScore)); }catch(e){}
-  document.getElementById("rBest").textContent=bestScore.toLocaleString();
+  const riderBest=career.profile?.story.best || 0;
+  document.getElementById("rBest").textContent=riderBest.toLocaleString();
+  document.getElementById("deviceBest").textContent=bestScore>riderBest?' · 이 기기 최고 '+bestScore.toLocaleString():'';
   rankEl.className=RANK_URL&&!WORLD_TOUR?"rank on":"rank"; rankMsg.textContent=""; submitBtn.disabled=false;
   boardEl.innerHTML=""; loadBoard();
 }
@@ -12784,7 +12850,7 @@ againBtn.addEventListener("click",()=>{
     overEl.classList.add("hide");
     overEl.classList.remove("boardonly");
     overTitleEl.textContent="기록";
-    againBtn.textContent="다시";
+    againBtn.textContent="다시 달리기";
     return;
   }
   story.ending=false;start();
@@ -15277,9 +15343,7 @@ const COS={
     {id:'gold',n:'금',hex:0xF3C84A,dark:0x9A7A1E,cost:2500,shiny:true,rough:.22},{id:'silver',n:'은',hex:0xE3E6EA,dark:0x8C939B,cost:2200,shiny:true,rough:.2},{id:'chrome',n:'크롬 거울',hex:0xF3F5F8,dark:0xB9BEC6,cost:3500,shiny:true,rough:.04,env:1.3},
     {id:'pearl',n:'펄',hex:0xF6E7F2,dark:0xB49CC4,cost:3000,shiny:true,rough:.18,anim:'pearl'},{id:'holo',n:'홀로그램',hex:0xFF7AC8,dark:0x8A3FA0,cost:4500,shiny:true,rough:.12,env:1.2,anim:'holo'},{id:'glow',n:'야광',hex:0xC8FF4A,dark:0x7CAA1E,cost:2000,shiny:true,metal:.1,rough:.6,emissive:0x5CB800}]
 };
-const career={profile:null,pin:'',online:false,store:{list:{},pins:{},last:''}};
-function loadStore(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(d&&d.list){career.store=d;if(!career.store.pins)career.store.pins={};}}catch(e){}}
-function saveStore(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(career.store));}catch(e){}}
+const career={profile:null,pin:'',online:false,guest:true};
 function newProfile(name){return {name,money:0,parts:{wheel:0,frame:0,handle:0,fork:0},tier:0,wins:[0,0,0,0,0,0],races:0,best:{},story:{runs:0,best:0,done:0},cos:{vest:'lime',jack:'orange',hat:'helm',owned:{vest:['lime'],jack:['orange'],hat:[]}}};}
 function normalizeProfile(p,name){
   if(!p||typeof p!=='object')p=newProfile(name);
@@ -15292,33 +15356,6 @@ function normalizeProfile(p,name){
   if(!p.story)p.story={runs:0,best:0,done:0};
   return p;
 }
-function saveProfile(){if(!career.profile)return;career.store.list[career.profile.name]=career.profile;career.store.last=career.profile.name;if(career.pin)career.store.pins[career.profile.name]=career.pin;saveStore();serverSaveSoon();}
-function login(name,fromServer){
-  name=String(name||'').trim().slice(0,12);if(!name)return false;
-  const p=normalizeProfile(fromServer||career.store.list[name],name);
-  career.profile=p;saveProfile();dressPlayer();refreshWho();
-  P.up=p.parts||UP0;
-  return true;
-}
-function pinOk(v){return /^\d{4}$/.test(String(v||''));}
-function serverLoad(name,pin,cb){
-  if(!RANK_URL||WORLD_TOUR){cb(null);return;}
-  const fn='jsLoad'+Date.now().toString(36),sc=document.createElement('script');let done=false;
-  const cleanup=()=>{try{delete window[fn];}catch(e){window[fn]=undefined;}if(sc.parentNode)sc.parentNode.removeChild(sc);};
-  window[fn]=d=>{if(done)return;done=true;cleanup();cb(d);};
-  sc.onerror=()=>{if(done)return;done=true;cleanup();cb(null);};
-  sc.src=RANK_URL+(RANK_URL.indexOf('?')>=0?'&':'?')+'game='+RACE_GAME+'&kind=load&name='+encodeURIComponent(name)+'&pin='+encodeURIComponent(pin)+'&callback='+fn+'&t='+Date.now();
-  document.head.appendChild(sc);
-  setTimeout(()=>{if(!done){done=true;cleanup();cb(null);}},8000);
-}
-function serverSave(){
-  if(!RANK_URL||WORLD_TOUR||!career.profile||!career.pin)return;
-  try{fetch(RANK_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({game:RACE_GAME,kind:'save',name:career.profile.name,pin:career.pin,profile:career.profile}),keepalive:true}).catch(()=>{});}catch(e){}
-}
-let saveTimer=0;
-function serverSaveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(serverSave,1200);}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=0;serverSave();}});
-
 /* ---- 플레이어 외형 (조끼·도색·모자) ---- */
 const mHair=M(0x2B211B),mConeHatO=M(0xF0662C),mConeHatW=M(0xFFF6EC);
 const playerLook={mj:M(0xF26B1D),mjd:M(0xB84A10),mv:M(0xC8FF2E),mh:M(0xF5C400),ctx:null,bctx:null,pctx:null};
@@ -15370,60 +15407,6 @@ function dressPlayer(){
   try{if(!playerLook.vrig)playerLook.vrig={jack:jack,tiller:tiller,veh:{}};setVehicle(playerLook.vrig,cos.veh||'jack');}catch(e){}
   P.up=p?p.parts:UP0;
   try{applyPlayerGrades();}catch(e){}
-}
-
-/* ---- 로그인 ---- */
-function refreshWho(){}
-function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-const loginEl=document.getElementById('login'),loginName=document.getElementById('loginName'),loginPin=document.getElementById('loginPin'),loginBtn=document.getElementById('loginBtn'),loginMsg=document.getElementById('loginMsg'),recentEl=document.getElementById('recentNames');
-function openLogin(){
-  loginEl.classList.remove('hide');loginMsg.textContent='';loginBtn.disabled=false;
-  loginName.value=career.store.last||'';loginPin.value=career.store.pins[loginName.value]||'';
-  const names=Object.keys(career.store.list).sort((a,b)=>(career.store.list[b].races||0)-(career.store.list[a].races||0)).slice(0,8);
-  recentEl.innerHTML='';
-  for(const n of names){const c=document.createElement('button');c.type='button';c.className='chip';const pr=career.store.list[n];c.textContent=n+' · '+(pr.money||0).toLocaleString()+'원';c.addEventListener('click',e=>{e.stopPropagation();loginName.value=n;loginPin.value=career.store.pins[n]||'';doLogin(n,loginPin.value);});recentEl.appendChild(c);}
-  setTimeout(()=>{try{(loginName.value?loginPin:loginName).focus();}catch(e){}},50);
-}
-function doLogin(name,pin){
-  name=String(name||'').trim().slice(0,12);pin=String(pin||'').trim();
-  if(!name){loginName.focus();return;}
-  if(!pinOk(pin)){loginMsg.textContent='비밀번호는 숫자 4자리입니다';loginPin.focus();return;}
-  loginBtn.disabled=true;loginMsg.textContent='확인 중…';
-  serverLoad(name,pin,d=>{
-    loginBtn.disabled=false;
-    if(d&&d.ok&&d.profile){career.pin=pin;career.online=true;login(name,d.profile);loginMsg.textContent='';loginEl.classList.add('hide');return;}
-    if(d&&d.ok===false&&d.reason==='pin'){career.online=true;loginMsg.textContent='비밀번호가 다릅니다';loginPin.focus();return;}
-    if(d&&d.ok===false&&d.reason==='none'){career.pin=pin;career.online=true;login(name);serverSave();loginMsg.textContent='';loginEl.classList.add('hide');return;}
-    career.pin=pin;career.online=false;login(name);loginEl.classList.add('hide');
-  });
-}
-loginBtn.addEventListener('click',e=>{e.stopPropagation();doLogin(loginName.value,loginPin.value);});
-loginName.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')loginPin.focus();});
-loginPin.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')doLogin(loginName.value,loginPin.value);});
-loginEl.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
-loginEl.addEventListener('mousedown',e=>e.stopPropagation());
-document.getElementById('switchBtn').addEventListener('click',e=>{e.stopPropagation();openLogin();});
-
-{
-  const st0=start;
-  start=function(){
-    if(!introEl.classList.contains("hide")&&!introCanStart)return;
-    if(!career.profile){openLogin();return;}
-    st0();
-  };
-  goBtn.removeEventListener('click',st0);goBtn.addEventListener('click',start);
-}
-loadStore();
-{
-  const last=career.store.last,pin=last?career.store.pins[last]:'';
-  if(last&&career.store.list[last]){
-    career.pin=pin||'';login(last);
-    if(pinOk(pin))serverLoad(last,pin,d=>{
-      if(d&&d.ok&&d.profile){career.online=true;if(!running)login(last,d.profile);}
-      else if(d&&d.ok===false&&d.reason==='none'){career.online=true;serverSave();refreshWho();}
-      else if(d&&d.ok===false&&d.reason==='pin'){career.profile=null;refreshWho();openLogin();loginMsg.textContent='비밀번호가 다릅니다';}
-    });
-  }else openLogin();
 }
 
 {const ar0=animateRider;animateRider=function(dt,sp){ar0(dt,sp);try{partsAnimate(dt);if(running&&playerLook.pctx)partsSmoke(P,playerLook.pctx,dt);}catch(e){}};}
@@ -15823,7 +15806,11 @@ function jackBaseMeshes(jackNode){return jackNode.children.filter(o=>o.isMesh);}
   };
 }
 
-try{dressPlayer();}catch(e){}
+const profiles = createRiderProfiles({
+  career, key:SAVE_KEY, normalize:normalizeProfile, game:RACE_GAME, endpoint:WORLD_TOUR?'':RANK_URL,
+  canRefresh:()=>!running, apply:dressPlayer
+});
+profiles.restore();
 
 reset(); P.alive=false;poseT=1;
 animateRider(1,0);introCamera(1);

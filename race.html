@@ -213,7 +213,7 @@ The original copyright header is also retained in the embedded script.
 .meBar{position:absolute;left:50%;transform:translateX(-50%);width:min(470px,calc(100% - 26px));bottom:calc(262px + env(safe-area-inset-bottom));pointer-events:auto;display:flex;align-items:center;gap:8px;padding:7px 8px 7px 14px;background:rgba(255,250,242,.9);border-radius:12px;box-shadow:0 6px 18px rgba(59,42,28,.14);font-size:13.5px;font-weight:800;color:var(--ink);text-align:left}
 @media (min-width:1024px){ .meBar{left:calc(18px + env(safe-area-inset-left));top:calc(18px + env(safe-area-inset-top));bottom:auto!important;transform:none;width:auto;max-width:380px} }
 .meBar #who{display:flex;align-items:baseline;gap:9px;flex:1;min-width:0;flex-wrap:wrap}
-.meBar #who:empty::before{content:"출근 전";color:var(--ink-soft)}
+.meBar #who:empty::before{content:"게스트";color:var(--ink-soft)}
 .meBar b{font-size:15px;white-space:nowrap}
 .meBar .money{color:#B35A00;white-space:nowrap}
 .meBar .off{color:#B35A00;font-size:11.5px;white-space:nowrap}
@@ -466,11 +466,37 @@ body.arena.game-on #arenaHud{display:flex}
   .prize span{font-size:12px;color:var(--ink-soft);font-weight:700}
   .unlock{margin-top:6px;font-size:13px;font-weight:800;color:#2f6f3a;background:rgba(159,190,56,.22);padding:6px 8px}
   @media (max-width:1023px){ .pkeys{display:none} }
+
+  #login { width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0;color:var(--ink);overflow:auto;background:transparent }
+  #raceLobbyBack {display:none;position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(118px + env(safe-area-inset-bottom));z-index:25;padding:12px;background:var(--paper);color:var(--ink)}
+  #pause.paused + #raceLobbyBack {display:block}
+  #graphicsError[hidden]{display:none}
+  #graphicsError{z-index:45}
+  #login::backdrop { background:rgba(49,38,29,.48);backdrop-filter:blur(5px) }
+  #login .riderCard { margin:auto;width:min(390px,100%);max-height:none;overflow:visible;padding:24px }
+  .riderCard h2 { margin:14px 50px 0 0;font-size:clamp(23px,6vw,31px);line-height:1.15;letter-spacing:-.055em }
+  #loginClose { position:absolute;right:16px;top:14px;width:auto;min-height:40px;margin:0;padding:6px 10px;border-radius:4px;background:transparent;box-shadow:none;font-size:14px }
+  #riderForm label { display:block;margin-top:14px;font-size:14px;font-weight:800 }
+  #riderForm input { display:block;width:100%;margin-top:5px;padding:11px 12px;font:inherit;font-size:16px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:4px }
+  #riderForm input:focus { outline:2px solid var(--ink) }
+  #riderForm button { margin-top:8px }
+  #loginMsg:empty,.recent:empty { display:none }
+  .riderText,#linkRider,.modeBack { display:inline-block;margin:8px 0 0;width:auto;min-height:40px;padding:8px;background:transparent;color:var(--ink-soft);box-shadow:none;font-family:inherit;font-size:14px;font-weight:700;line-height:1.3;text-decoration:underline;text-underline-offset:3px }
+  #login [hidden],#riderStatus[hidden],body:not(.device-rider) #linkRider,.boardonly #linkRider,.boardonly .modeBack {display:none}
+  #riderStatus {position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#29251c;color:#fff;padding:10px 16px;border-radius:6px;font-size:14px;pointer-events:none;white-space:nowrap}
+  #over .card {max-height:100%;overflow-y:auto;overscroll-behavior:contain}
 </style>
+<script src="rider-profile.js"></script>
 </head>
 <body>
 <!-- 화면 문구는 아래 hud / intro / over 세 블록 안에만 있습니다 -->
 <div id="app"></div>
+<div id="graphicsError" class="sheet" hidden>
+  <div class="card" role="alert"><h2>3D 화면을 열 수 없어요</h2>
+    <p class="sub">브라우저에서 WebGL을 사용할 수 없어요. 그래픽 가속을 켜거나 다른 브라우저에서 열어 주세요.</p>
+    <button type="button">다시 시도</button>
+  </div>
+</div>
 
 <div id="hud">
   <div class="speedbox">
@@ -495,6 +521,7 @@ body.arena.game-on #arenaHud{display:flex}
 <div id="rtrack"></div>
 <div id="count"></div>
 <button id="pause" type="button" aria-label="일시정지">Ⅱ</button>
+<a id="raceLobbyBack" class="modeBack" href="race.html">경주 준비로 나가기</a>
 <button id="arKick" type="button">발<br>구르기</button>
 <div id="sound">♪</div>
 
@@ -508,7 +535,7 @@ body.arena.game-on #arenaHud{display:flex}
   <div class="raceTag">4인 경주</div>
 </div>
 
-  <div class="meBar" id="meBar"><div id="who"></div><button id="switchBtn" type="button">이름 변경</button></div>
+  <div class="meBar" id="meBar"><div id="who"></div><button id="switchBtn" type="button">라이더 불러오기</button></div>
   <div class="lobby">
     <div class="setup">
       <button type="button" class="tile two" id="tileTrack"><small>트랙</small><b id="tileTrackName">—</b><em id="tileTrackNote"></em></button>
@@ -517,7 +544,7 @@ body.arena.game-on #arenaHud{display:flex}
     </div>
     <div class="mainBtns">
       <button id="go" class="startBtn" type="button" disabled>장면 준비 중…</button>
-      <div class="bigRow"><button id="shopBtn" type="button">설비실</button><a class="mainLink" href="index.html">본편<small>18.6km 종주</small></a></div>
+      <div class="bigRow"><button id="shopBtn" type="button">설비실</button><a class="mainLink" href="index.html">혼자 달리기<small>긴 코스 종주</small></a></div>
     </div>
     <div class="lobbyFoot"><span class="startHint">Enter · Space 로도 시작</span><button id="rankBtn" class="rankBtn" type="button">랭킹</button></div>
   </div>
@@ -554,19 +581,28 @@ body.arena.game-on #arenaHud{display:flex}
     </div>
     <div class="rankmsg" id="rankmsg"></div>
     <div class="board" id="board"></div>
-    <div class="overBtns"><button id="again">다시</button><button id="toShop" type="button" class="soft">설비실</button><button id="toIntro" type="button" class="soft">나가기</button></div>
+    <button type="button" id="linkRider">다른 기기에서도 이어하기</button>
+    <div class="overBtns"><button id="again">다시</button><button id="toShop" type="button" class="soft">설비실</button><button id="toIntro" type="button" class="soft">경주 준비로</button></div>
   </div>
 </div>
 
-<div class="sheet hide" id="login">
-  <div class="card">
-    <div class="title">출근</div>
-    <div class="sub">이름과 숫자 4자리 비밀번호. 처음 정한 비밀번호로 어느 기기에서든 이어서 합니다.</div>
-    <div class="rank on loginRow" style="margin-top:16px"><input id="loginName" maxlength="12" placeholder="이름" autocomplete="off"><input id="loginPin" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="비밀번호" autocomplete="off"><button id="loginBtn" type="button">입장</button></div>
-    <div class="rankmsg" id="loginMsg"></div>
+<dialog class="sheet hide" id="login" aria-labelledby="riderTitle">
+  <div class="card riderCard">
+    <button type="button" id="loginClose" aria-label="닫기">닫기</button>
+    <h2 id="riderTitle">라이더 불러오기</h2>
+    <p class="sub" id="riderHint"></p>
+    <form id="riderForm" novalidate>
+      <label>라이더 이름<input id="loginName" maxlength="12" autocomplete="username" enterkeyhint="next"></label>
+      <label>비밀번호 · 숫자 4자리<input id="loginPin" type="password" maxlength="4" inputmode="numeric" autocomplete="current-password" enterkeyhint="done"></label>
+      <div class="rankmsg" id="loginMsg" role="status"></div>
+      <button id="loginBtn" type="submit">불러오기</button>
+    </form>
     <div class="recent" id="recentNames"></div>
+    <button class="riderText" type="button" id="changeRiderMode" hidden></button>
+    <button class="riderText" type="button" id="deviceRider" hidden>이 기기의 게스트로 돌아가기</button>
   </div>
-</div>
+</dialog>
+<div id="riderStatus" role="status" hidden></div>
 
 <div class="sheet hide" id="shop">
   <div class="card shopCard">
@@ -9449,7 +9485,16 @@ function grad(x,z){
    2. 씬 / 조명 / 하늘
    ================================================================== */
 const app=document.getElementById("app");
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+} catch {
+  document.getElementById('intro').classList.add('hide');
+  const panel = document.getElementById('graphicsError');
+  panel.hidden = false;
+  panel.querySelector('button').onclick = () => location.reload();
+  return;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.autoClear=false;
@@ -12655,6 +12700,7 @@ addEventListener("mouseup",function(){ if(mouseDown){mouseDown=false;stickEnd();
 
 const keys={}; let spaceAt=0;
 addEventListener("keydown",function(e){
+  if(e.defaultPrevented || (e.target.closest?.("input, dialog") || (!running && e.target.closest?.("button, a"))) || document.querySelector(".sheet:not(.hide):not([hidden])"))return;
   if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();
   if((e.code==="Escape"||e.code==="KeyP")&&running&&!story.ending){togglePause();return;}
   if(gamePaused||story.ending)return;
@@ -12667,6 +12713,7 @@ addEventListener("keydown",function(e){
   syncKeys();
 });
 addEventListener("keyup",function(e){
+  if(e.target.closest?.("input, dialog") || document.querySelector(".sheet:not(.hide):not([hidden])")){keys[e.code]=false;return;}
   if(gamePaused||story.ending){keys[e.code]=false;return;}
   keys[e.code]=false;
   if(e.code==="Space"&&performance.now()-spaceAt<200){ kick(); P.hold=0; }
@@ -12898,10 +12945,17 @@ const SPEED_DISPLAY = 1.33;
 let introRenderedFrames=0,introReadyStarted=false,introCanStart=false;
 function markIntroFrameReady(){
   if(introReadyStarted||introEl.classList.contains("hide"))return;if(++introRenderedFrames<3)return;
-  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;goBtn.textContent="게임 시작";},900);
+  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;goBtn.textContent="경주 시작";
+    const url=new URL(location.href);
+    if(url.searchParams.get('start')==='1' && !shopFromMain && !WORLD_TOUR){
+      url.searchParams.delete('start');history.replaceState(null,'',url);
+      if(!document.querySelector('.sheet:not(.hide):not([hidden])') && !running)start();
+    }
+  },900);
 }
 function setPaused(v){
   if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';pauseBtn.setAttribute('aria-label',gamePaused?'계속하기':'일시정지');
+  if(!gamePaused && document.activeElement===pauseBtn)pauseBtn.blur();
   if(gamePaused){P.steerT=P.crouchT=0;P.hold=0;stickEl.classList.remove('on');touchId=null;mouseDown=false;}else{last=performance.now();audioStart();}
 }
 function togglePause(){setPaused(!gamePaused);}
@@ -12912,6 +12966,7 @@ function start(){
   endingEl.classList.remove("show");endingEl.classList.add("hide");
   reset();gamePaused=false;pauseBtn.classList.remove('paused');pauseBtn.textContent='Ⅱ';document.body.classList.add('game-on');
   introEl.classList.add("hide"); overEl.classList.add("hide");
+  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   hudEl.classList.add("on");
   running=true;worldInspectPaused=false; introPallet.visible=false;
   camInit=false;
@@ -16143,9 +16198,8 @@ function raceOver(){
   document.getElementById('overTitle').textContent=raceTrack.solo?'완주':P.place+'위';
   document.getElementById('rScore').textContent=fmtT(elapsed);
   document.getElementById('rDetail').innerHTML='<div class="rlist">'+lines+'</div>'+careerHtml+'<div class="rmeta">'+raceTrack.name+' · '+r.tierName+' · 파렛트 '+P.pallets+'단 · 몸싸움 '+P.bumps+'회 · 부순 차 '+(P.carSmash||0)+'대</div>';
-  let bestT=0;try{bestT=Number(localStorage.getItem('jockey_race_best'))||0;}catch(e){}
-  if(!bestT||elapsed<bestT){bestT=elapsed;try{localStorage.setItem('jockey_race_best',String(bestT));}catch(e){}}
-  document.getElementById('rBest').textContent=fmtT(bestT);
+  const recordKey=(raceTrack.solo?'s':ghost.mode?'g':'t'+r.tier)+':'+raceTrack.id;
+  document.getElementById('rBest').textContent=fmtT(career.profile.best[recordKey]);
   rankEl.className='rank';rankMsg.textContent='';
   boardEl.innerHTML='';loadBoard();
   if(P.place===1)setTimeout(()=>SFX.best(),500);else SFX.gameOver();
@@ -16227,7 +16281,7 @@ function raceHud(dt){
   const st0=start;
   start=function(){
     if(!introEl.classList.contains("hide")&&!introCanStart)return;
-    if(!career.profile){openLogin();return;}
+    if(!career.profile)return;
     clearBoardOnly();
     const begin=(picked)=>{
       careerSetup();
@@ -16237,14 +16291,14 @@ function raceHud(dt){
       if(picked)ghostSetup(picked);
       race.phase='count';race.count=3.3;race.t=0;race.time=0;
       courseRun.door=false;world3D.resetDock();
-      goBtn.disabled=false;goBtn.textContent='게임 시작';
+      goBtn.disabled=false;goBtn.textContent='경주 시작';
     };
     document.body.classList.toggle('solo',!!raceTrack.solo);
     if(raceTrack.solo){begin([]);return;}                       // 솔로: 상대 없이 혼자 달린다
     if(raceTrack.arena){begin(null);return;}                    // 콜로세움: AI 상대만
     if(ghost.mode){
       if(ghost.loading)return;ghost.loading=true;goBtn.disabled=true;goBtn.textContent='동료 기록 불러오는 중…';
-      ghostPrepare(picked=>{ghost.loading=false;if(!picked||!picked.length){ghost.mode=false;paintMode();goBtn.disabled=false;goBtn.textContent='게임 시작';alert('아직 올라온 동료 기록이 없습니다. AI 사다리로 시작합니다.');begin(null);return;}begin(picked);});
+      ghostPrepare(picked=>{ghost.loading=false;if(!picked||!picked.length){ghost.mode=false;paintMode();goBtn.disabled=false;goBtn.textContent='경주 시작';alert('아직 올라온 동료 기록이 없습니다. AI 사다리로 시작합니다.');begin(null);return;}begin(picked);});
       return;
     }
     begin(null);
@@ -16319,19 +16373,14 @@ const COS={
     {id:'pearl',n:'펄',hex:0xF6E7F2,dark:0xB49CC4,cost:3000,shiny:true,rough:.18,anim:'pearl'},{id:'holo',n:'홀로그램',hex:0xFF7AC8,dark:0x8A3FA0,cost:4500,shiny:true,rough:.12,env:1.2,anim:'holo'},{id:'glow',n:'야광',hex:0xC8FF4A,dark:0x7CAA1E,cost:2000,shiny:true,metal:.1,rough:.6,emissive:0x5CB800}]
 };
 const SAVE_KEY='jockey_race_profiles_v1';
-const career={profile:null,tier:0,pin:'',online:false,store:{list:{},pins:{},last:''}};
-function loadStore(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(d&&d.list){career.store=d;if(!career.store.pins)career.store.pins={};}}catch(e){}}
-function saveStore(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(career.store));}catch(e){}}
+const career={profile:null,tier:0,pin:'',online:false,guest:true};
 function newProfile(name){
   return {name,money:0,parts:{wheel:0,frame:0,handle:0,fork:0},tier:0,wins:[0,0,0,0,0],races:0,best:{},
     cos:{vest:'lime',jack:'orange',hat:'helm',owned:{vest:['lime'],jack:['orange']}}};
 }
 function tierUnlocked(i){const p=career.profile;if(!p)return i===0;if(i===0)return true;return (curLadder().wins[i-1]||0)>0;}
 function maxTier(){let m=0;for(let i=1;i<TIERS.length;i++)if(tierUnlocked(i))m=i;return m;}
-function saveProfile(){if(!career.profile)return;career.profile.savedAt=Date.now();career.store.list[career.profile.name]=career.profile;career.store.last=career.profile.name;if(career.pin)career.store.pins[career.profile.name]=career.pin;saveStore();serverSaveSoon();}
-function keepProfile(){if(!career.profile)return;career.store.list[career.profile.name]=career.profile;career.store.last=career.profile.name;if(career.pin)career.store.pins[career.profile.name]=career.pin;saveStore();}
-/* 서버 사본과 이 기기 사본 중 나중에 저장된 쪽을 쓴다 (오프라인에서 산 물건이 덮이지 않게) */
-function localNewer(name,serverP){const loc=career.store.list[name];return !!(loc&&loc.savedAt&&loc.savedAt>((serverP&&serverP.savedAt)||0));}
+function saveProfile(){profiles.save();}
 /* 코스별 사다리: 트랙마다 단계·승수를 따로 센다 */
 function ladderOf(p,tid){if(!p.ladder||typeof p.ladder!=='object')p.ladder={};let L=p.ladder[tid];if(!L||typeof L!=='object'){L={tier:0,wins:[]};p.ladder[tid]=L;}if(!Array.isArray(L.wins))L.wins=[];while(L.wins.length<TIERS.length)L.wins.push(0);if(typeof L.tier!=='number')L.tier=0;return L;}
 function curLadder(){const p=career.profile;if(!p)return{tier:0,wins:new Array(TIERS.length).fill(0)};let tid='dock3';try{tid=raceTrack.id;}catch(e){}return ladderOf(p,tid);}
@@ -16347,41 +16396,6 @@ function normalizeProfile(p,name){
   if(!p.best)p.best={};if(typeof p.races!=='number')p.races=0;if(typeof p.tier!=='number')p.tier=0;
   return p;
 }
-function login(name,fromServer){
-  name=String(name||'').trim().slice(0,12);if(!name)return false;
-  const p=normalizeProfile(fromServer||career.store.list[name],name);
-  // 옛 저장본에 빠진 칸 채우기
-  for(const k of PART_KEYS)if(typeof p.parts[k]!=='number')p.parts[k]=0;
-  while(p.wins.length<TIERS.length)p.wins.push(0);
-  if(!p.cos)p.cos={vest:'lime',jack:'orange',hat:'helm',owned:{vest:['lime'],jack:['orange']}};
-  career.profile=p;career.tier=0;
-  keepProfile();
-  try{setTrack(p.track||'dock3');}catch(e){}
-  dressPlayer();refreshIntro();
-  if(!shopEl.classList.contains('hide'))renderShop();
-  return true;
-}
-
-/* ---- 서버 저장 (앱스스크립트) : 이름 + 4자리 비밀번호로 어느 기기에서든 이어서 ---- */
-function pinOk(v){return /^\d{4}$/.test(String(v||''));}
-function serverLoad(name,pin,cb){
-  if(!RANK_URL||WORLD_TOUR){cb(null);return;}
-  const fn='jrLoad'+Date.now().toString(36),sc=document.createElement('script');let done=false;
-  const cleanup=()=>{try{delete window[fn];}catch(e){window[fn]=undefined;}if(sc.parentNode)sc.parentNode.removeChild(sc);};
-  window[fn]=d=>{if(done)return;done=true;cleanup();cb(d);};
-  sc.onerror=()=>{if(done)return;done=true;cleanup();cb(null);};
-  sc.src=RANK_URL+(RANK_URL.indexOf('?')>=0?'&':'?')+'game='+RANK_GAME+'&kind=load&name='+encodeURIComponent(name)+'&pin='+encodeURIComponent(pin)+'&callback='+fn+'&t='+Date.now();
-  document.head.appendChild(sc);
-  setTimeout(()=>{if(!done){done=true;cleanup();cb(null);}},8000);
-}
-function serverSave(){
-  if(!RANK_URL||WORLD_TOUR||!career.profile||!career.pin)return;
-  try{fetch(RANK_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({game:RANK_GAME,kind:'save',name:career.profile.name,pin:career.pin,profile:career.profile}),keepalive:true}).catch(()=>{});}catch(e){}
-}
-let saveTimer=0;
-function serverSaveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(serverSave,1200);}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer){clearTimeout(saveTimer);saveTimer=0;serverSave();}});
-
 /* ---- 플레이어 외형 ---- */
 const playerLook={mj:M(0xF26B1D),mjd:M(0xB84A10),mv:M(0xC8FF2E),mh:M(0xF5C400),ctx:null,bctx:null,pctx:null,vrig:null};
 {
@@ -16433,7 +16447,7 @@ function careerAfterRace(r){
   let html='<div class="prize">상금 <b>+'+total.toLocaleString()+'원</b><span>'+(solo?'솔로 완주':(gm?'동료 고스트':t.name)+' '+P.place+'위')+' '+base.toLocaleString()+' · 파렛트 '+pal.toLocaleString()+'</span></div>';
   if(!solo&&!arena)ghostUpload(r.elapsed);
   if(solo){}
-  else if(gm){html+='<div class="unlock">내 주행이 고스트로 올라갔습니다 — 동료들이 이걸 상대로 뜁니다</div>';}
+  else if(gm){if(!career.guest)html+='<div class="unlock">내 주행이 고스트로 올라갔습니다 — 동료들이 이걸 상대로 뜁니다</div>';}
   else if(P.place===1){
     const L=ladderOf(p,raceTrack.id),wasFirst=winsAt(career.tier)===0;
     L.wins[career.tier]=(L.wins[career.tier]||0)+1;
@@ -16448,7 +16462,7 @@ function careerAfterRace(r){
   return html;
 }
 function autoPost(r){
-  if(!RANK_URL||WORLD_TOUR||!career.profile)return;
+  if(!RANK_URL||WORLD_TOUR||!career.profile||career.guest)return;
   try{fetch(RANK_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({name:career.profile.name},r)),keepalive:true}).catch(()=>{});}catch(e){}
 }
 
@@ -16482,7 +16496,7 @@ function refreshLobby(){
   $id('tileTrackNote').textContent=tr?(arena?'90초 · 파렛트 뺏기':(len/1000).toFixed(1)+'km'+(solo?' · 솔로':'')):'';
   const t=TIERS[career.tier]||TIERS[0];
   if(solo){$id('tileTierName').textContent='없음';$id('tileTierNote').textContent='혼자 달린다';}
-  else if(!p){$id('tileTierName').textContent='—';$id('tileTierNote').textContent='출근하면 정해집니다';}
+  else if(!p){$id('tileTierName').textContent='—';$id('tileTierNote').textContent='기본 상대';}
   else{const w=curLadder().wins[career.tier]||0;$id('tileTierName').textContent=t.name;$id('tileTierNote').textContent=(career.tier+1)+'단계'+(w>0?' · '+w+'승':'')+' · 상금 '+t.prize.toLocaleString();}
   $id('tileModeName').textContent=gm?'동료 고스트':'AI 사다리';
   $id('tileModeNote').textContent=solo?'솔로 트랙':arena?'AI 상대만':gm?'동료 주행 기록 상대':'이기면 승급';
@@ -16497,54 +16511,18 @@ const pickerEl=$id('picker'),pickTitle=$id('pickTitle');
 function openPicker(kind){pickTitle.textContent=kind==='track'?'트랙':'상대';trackRow.classList.toggle('on',kind==='track');tierRow.classList.toggle('on',kind==='tier');pickerEl.classList.remove('hide');}
 function closePicker(){pickerEl.classList.add('hide');}
 $id('tileTrack').addEventListener('click',e=>{e.stopPropagation();openPicker('track');});
-$id('tileTier').addEventListener('click',e=>{e.stopPropagation();if(!career.profile){openLogin();return;}if(raceTrack.solo)return;openPicker('tier');});
+$id('tileTier').addEventListener('click',e=>{e.stopPropagation();if(!career.profile)return;if(raceTrack.solo)return;openPicker('tier');});
 $id('pickClose').addEventListener('click',e=>{e.stopPropagation();closePicker();});
 pickerEl.addEventListener('click',e=>{if(e.target===pickerEl)closePicker();});
 pickerEl.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});pickerEl.addEventListener('mousedown',e=>e.stopPropagation());
-function afterLoginUI(){if(shopPending)openShop();}
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-
-/* ---- 로그인 ---- */
-const loginEl=document.getElementById('login'),loginName=document.getElementById('loginName'),loginBtn=document.getElementById('loginBtn'),recentEl=document.getElementById('recentNames');
-const loginPin=document.getElementById('loginPin'),loginMsg=document.getElementById('loginMsg');
-function openLogin(){
-  loginEl.classList.remove('hide');loginMsg.textContent='';loginBtn.disabled=false;
-  loginName.value=career.store.last||'';loginPin.value=career.store.pins[loginName.value]||'';
-  const names=Object.keys(career.store.list).sort((a,b)=>(career.store.list[b].races||0)-(career.store.list[a].races||0)).slice(0,8);
-  recentEl.innerHTML='';
-  for(const n of names){const c=document.createElement('button');c.type='button';c.className='chip';const pr=career.store.list[n];c.textContent=n+' · '+(pr.money||0).toLocaleString()+'원';c.addEventListener('click',e=>{e.stopPropagation();loginName.value=n;loginPin.value=career.store.pins[n]||'';doLogin(n,loginPin.value);});recentEl.appendChild(c);}
-  setTimeout(()=>{try{(loginName.value?loginPin:loginName).focus();}catch(e){}},50);
-}
-function doLogin(name,pin){
-  name=String(name||'').trim().slice(0,12);pin=String(pin||'').trim();
-  if(!name){loginName.focus();return;}
-  if(!pinOk(pin)){loginMsg.textContent='비밀번호는 숫자 4자리입니다';loginPin.focus();return;}
-  loginBtn.disabled=true;loginMsg.textContent='확인 중…';
-  serverLoad(name,pin,d=>{
-    loginBtn.disabled=false;
-    if(d&&d.ok&&d.profile){career.pin=pin;career.online=true;if(localNewer(name,d.profile)){login(name);serverSave();}else login(name,d.profile);loginMsg.textContent='';loginEl.classList.add('hide');afterLoginUI();return;}
-    if(d&&d.ok===false&&d.reason==='pin'){career.online=true;loginMsg.textContent='비밀번호가 다릅니다';loginPin.focus();return;}
-    if(d&&d.ok===false&&d.reason==='none'){
-      // 서버에 없는 이름: 이 기기 기록이 있으면 그걸 올리고, 없으면 새로 만든다
-      career.pin=pin;career.online=true;login(name);serverSave();loginMsg.textContent='';loginEl.classList.add('hide');afterLoginUI();return;
-    }
-    // 서버 응답 없음: 이 기기 저장으로 진행
-    career.pin=pin;career.online=false;login(name);loginEl.classList.add('hide');afterLoginUI();
-  });
-}
-loginBtn.addEventListener('click',e=>{e.stopPropagation();doLogin(loginName.value,loginPin.value);});
-loginName.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')loginPin.focus();});
-loginPin.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')doLogin(loginName.value,loginPin.value);});
-loginEl.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});
-loginEl.addEventListener('mousedown',e=>e.stopPropagation());
-document.getElementById('switchBtn').addEventListener('click',e=>{e.stopPropagation();openLogin();});
 
 /* ---- 설비실 ---- */
 const shopEl=document.getElementById('shop'),shopBody=document.getElementById('shopBody'),shopMoney=document.getElementById('shopMoney'),shopTabs=document.getElementById('shopTabs');
 let shopTab='parts',tryOn=null;                                   // tryOn: 사기 전에 입어 보는 항목 {kind,id}
 const shopFromMain=new URLSearchParams(location.search).get('shop')==='1';   // 본편에서 바로 들어온 경우: 닫으면 본편으로
-let shopPending=shopFromMain;
-function openShop(){if(!career.profile){shopPending=true;openLogin();return;}shopPending=false;tryOn=null;shopEl.classList.remove('hide');document.getElementById('shopClose').textContent=shopFromMain?'본편으로':'닫기';try{pv.spinReset=true;}catch(e){}renderShop();}
+
+function openShop(){if(!career.profile)return;tryOn=null;shopEl.classList.remove('hide');document.getElementById('shopClose').textContent=shopFromMain?'모드 선택으로':'닫기';try{pv.spinReset=true;}catch(e){}renderShop();}
 function closeShop(){shopEl.classList.add('hide');tryOn=null;try{dressPlayer();}catch(e){}if(shopFromMain){location.href='index.html';return;}refreshIntro();}
 const DEFAULT_COS={vest:'lime',jack:'orange',hat:'helm',vestStyle:'plain',parts:[],veh:'jack'};
 function curCos(){const p=career.profile,c=p?p.cos:DEFAULT_COS;return{vest:c.vest||'lime',jack:c.jack||'orange',hat:c.hat||'helm',vestStyle:c.vestStyle||'plain',parts:(c.parts||[]).slice(),veh:c.veh||'jack'};}
@@ -16639,20 +16617,6 @@ function goIntro(){
 document.getElementById('toIntro').addEventListener('click',e=>{e.stopPropagation();goIntro();});
 for(const el of[shopEl]){el.addEventListener('touchstart',e=>e.stopPropagation(),{passive:true});el.addEventListener('mousedown',e=>e.stopPropagation());}
 window.__race.career=career;window.__race.TIERS=TIERS;window.__race.ladderOf=ladderOf;
-loadStore();
-{
-  const last=career.store.last,pin=last?career.store.pins[last]:'';
-  if(last&&career.store.list[last]){
-    career.pin=pin||'';login(last);
-    if(pinOk(pin))serverLoad(last,pin,d=>{
-      if(d&&d.ok&&d.profile){career.online=true;if(!running&&!(career.profile&&career.profile.name!==last)){if(localNewer(last,d.profile)){serverSave();refreshIntro();}else login(last,d.profile);}}
-      else if(d&&d.ok===false&&d.reason==='none'){career.online=true;serverSave();refreshIntro();}
-      else if(d&&d.ok===false&&d.reason==='pin'){career.profile=null;refreshIntro();openLogin();loginMsg.textContent='비밀번호가 다릅니다';}
-    });
-  }else openLogin();
-}
-if(!career.profile)refreshIntro();
-
 /* ---- 반사용 환경맵 (진열대·반짝이는 도색·등급 재질이 같이 쓴다) ---- */
 // 반사용 환경: 천장등·측광 패널이 있는 방 하나를 PMREM으로 굽는다
 function bakeEnv(rd){
@@ -17394,7 +17358,7 @@ function ghostDecode(str){
 }
 function ghostLook(){const p=career.profile,c=p?p.cos:null;return c?{vest:c.vest,jack:c.jack,hat:c.hat,vestStyle:c.vestStyle||'plain',parts:c.parts||[],veh:c.veh||'jack'}:{vest:'lime',jack:'orange',hat:'helm',vestStyle:'plain'};}
 function ghostUpload(elapsed){
-  if(!RANK_URL||WORLD_TOUR||!career.profile||ghostRec.frames.length<30)return;
+  if(!RANK_URL||WORLD_TOUR||!career.profile||career.guest||ghostRec.frames.length<30)return;
   const body={game:RANK_GAME,kind:'ghost',name:career.profile.name,elapsed:Math.round(elapsed*10)/10,tier:career.tier,track:raceTrack.id,look:ghostLook(),items:ghostRec.items,trace:ghostEncode(),version:2};
   try{fetch(RANK_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),keepalive:true}).catch(()=>{});}catch(e){}
 }
@@ -17748,9 +17712,7 @@ function arenaOver(){
   document.getElementById('overTitle').textContent=P.place+'위';
   document.getElementById('rScore').textContent=P.pallets+'장';
   document.getElementById('rDetail').innerHTML='<div class="rlist">'+lines+'</div>'+careerHtml+'<div class="rmeta">'+raceTrack.name+' · '+TIERS[career.tier].name+' · 주운 파렛트 '+P.palGot+'장 · 몸싸움 '+P.bumps+'회</div>';
-  let bestN=0;try{bestN=Number(localStorage.getItem('jockey_arena_best'))||0;}catch(e){}
-  if(P.pallets>bestN){bestN=P.pallets;try{localStorage.setItem('jockey_arena_best',String(bestN));}catch(e){}}
-  document.getElementById('rBest').textContent=bestN+'장';
+  document.getElementById('rBest').textContent=career.profile.best['a:'+raceTrack.id]+'장';
   rankEl.className='rank';rankMsg.textContent='';boardEl.innerHTML='';loadBoard();
   if(P.place===1)setTimeout(()=>SFX.best(),500);else SFX.gameOver();
   hudEl.classList.remove('on');powEl.className='pow';
@@ -17834,9 +17796,13 @@ function refreshTracks(){
   };
 }
 
-// 저장된 트랙 복원 (로그인 시점엔 트랙 표가 아직 없어 못 하던 것)
-try{setTrack(career.profile?(career.profile.track||TRACKS[0].id):TRACKS[0].id);}catch(e){console.warn('track',e);refreshTracks();}
-if(shopPending&&career.profile)openShop();
+const profiles = createRiderProfiles({
+  career, key:SAVE_KEY, normalize:normalizeProfile, game:RANK_GAME, endpoint:WORLD_TOUR?'':RANK_URL,
+  canRefresh:()=>!running && shopEl.classList.contains('hide'),
+  apply:()=>{setTrack(career.profile.track || TRACKS[0].id);dressPlayer();}
+});
+profiles.restore();
+if(shopFromMain)openShop();
 
 reset(); P.alive=false;poseT=1;
 animateRider(1,0);introCamera(1);
