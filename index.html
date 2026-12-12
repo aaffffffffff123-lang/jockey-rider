@@ -345,6 +345,24 @@ The original copyright header is also retained in the embedded script.
   @media(max-width:900px){.pkeys{left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:95vw}}
   @media(max-height:450px){.heroHead{top:12px}.pkeys{display:none}.heroBottom{bottom:calc(8px + env(safe-area-inset-bottom))}}
 </style>
+
+<style>
+.ride-language{display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border-radius:6px;background:#fff9ee;color:#3b2a1c;font:700 13px/1.2 system-ui,sans-serif;pointer-events:auto}
+.ride-language select{min-height:32px;max-width:48vw;color:inherit;background:#fff9ee;border:1px solid #b69c80;border-radius:4px;font:inherit}
+.heroHead .ride-language{margin-top:8px}
+#pauseLanguage{display:none;position:fixed;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 171px);z-index:26}
+#pause.paused ~ #pauseLanguage{display:inline-flex}
+html:lang(en) .heroHead .ko{font-size:min(13vw,98px)}
+html:lang(ja) .heroHead .ko{font-size:min(11vw,96px)}
+#riderStatus{white-space:normal;width:max-content;max-width:calc(100vw - 32px);overflow-wrap:anywhere}
+html:lang(en) .pkeys span{flex-basis:72px}
+@media(max-height:480px) and (orientation:landscape){
+  .heroHead .ride-language{position:fixed;right:14px;top:6px;margin:0}
+  .heroHead .ko{font-size:clamp(27px,9vh,58px)!important}
+}
+</style>
+<script src="messages.js"></script>
+<script src="locale.js"></script>
 <script src="rider-profile.js"></script>
 </head>
 <body>
@@ -377,6 +395,7 @@ The original copyright header is also retained in the embedded script.
 <div id="boostfx"></div>
 <button id="pause" type="button" aria-label="일시정지">Ⅱ</button>
 <div id="sound">♪</div>
+<label id="pauseLanguage" class="ride-language"><span>언어</span><select data-rider-language><option value="auto">자동 선택</option><option value="ko" lang="ko" translate="no">한국어</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select></label>
 
 
 
@@ -385,6 +404,7 @@ The original copyright header is also retained in the embedded script.
 
 <div class="heroHead">
   <div class="ko" data-t="자키 라이더">자키 라이더</div>
+  <label class="ride-language"><span>언어</span><select data-rider-language><option value="auto">자동 선택</option><option value="ko" lang="ko" translate="no">한국어</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select></label>
 </div>
 
   <div class="heroBottom">
@@ -453,6 +473,7 @@ The original copyright header is also retained in the embedded script.
   </div>
 </div>
 
+<script>RiderLocale.init();</script>
 <script>
 /**
  * @license
@@ -7774,13 +7795,20 @@ function createWorld(api){
  const signs=[];
  function sign(text,w,h,x,y,z,rotation=0){
   const c=document.createElement('canvas');c.width=768;c.height=192;const ctx=c.getContext('2d');
+  function paintSign(){
   ctx.fillStyle='#384d45';ctx.fillRect(0,0,c.width,c.height);
   ctx.strokeStyle='#9ca791';ctx.lineWidth=8;ctx.strokeRect(10,10,748,172);
-  ctx.fillStyle='#dddccc';ctx.font='bold 105px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,102,700);
+  ctx.fillStyle='#dddccc';ctx.font='bold 105px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(RiderLocale.translate(text),384,102,700);
   // Worn paint, deliberately sparse so the lettering still reads from the aisle.
   const r=D.rng(text.length*71);ctx.fillStyle='rgba(28,36,31,.22)';
   for(let i=0;i<65;i++)ctx.fillRect(r()*768,r()*192,1+r()*7,1+r()*3);
-  const texture=new T.CanvasTexture(c);texture.encoding=T.sRGBEncoding;texture.anisotropy=2;
+  }
+  paintSign();
+  const texture=new T.CanvasTexture(c);
+  function redraw(){paintSign();texture.needsUpdate=true;}
+  window.addEventListener('rider-language',redraw);
+  texture.addEventListener('dispose',()=>window.removeEventListener('rider-language',redraw));
+  texture.encoding=T.sRGBEncoding;texture.anisotropy=2;
   const mat=new T.MeshLambertMaterial({map:texture,side:T.DoubleSide});
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);mesh.position.set(x,y,z);mesh.rotation.y=rotation;mesh.name='warehouse-placard';
   mesh.userData.range=[z,z];root.add(mesh);sections.push(mesh);signs.push({texture,mat});return mesh;
@@ -11183,7 +11211,7 @@ function beginStoryEnding(){
   lastResult=makeResult(true);window.JOCKEY_RESULT=lastResult;
   try{ if(typeof window.onJockeyFinish==="function") window.onJockeyFinish(lastResult); }catch(e){}
   try{ if(window.parent&&window.parent!==window) window.parent.postMessage({type:"jockey-result",result:lastResult},"*"); }catch(e){}
-  document.getElementById("endScore").innerHTML="<b>"+lastResult.score.toLocaleString()+"</b><span>"+resultDetail(lastResult)+"</span>";
+  RiderLocale.html(document.getElementById("endScore"), "<b>"+lastResult.score.toLocaleString()+"</b><span>"+resultDetail(lastResult)+"</span>");
   document.getElementById("endRank").style.display=WORLD_TOUR?"none":"";
   hudEl.classList.remove("on");powEl.className="pow";stickEl.classList.remove("on");touchId=null;
 
@@ -12452,7 +12480,7 @@ function releaseCrouch(){
   P.hold=0;
 }
 addEventListener("touchstart",function(e){
-  if(!running||gamePaused||(e.target.closest&&e.target.closest("button,input,#sound,#pause")))return;
+  if(!running||gamePaused||(e.target.closest&&e.target.closest("select,button,input,#sound,#pause")))return;
   if(touchId===null){ const t=e.changedTouches[0]; touchId=t.identifier; stickStart(t.clientX,t.clientY); }
   e.preventDefault();
 },{passive:false});
@@ -12475,7 +12503,7 @@ addEventListener("mouseup",function(){ if(mouseDown){mouseDown=false;stickEnd();
 
 const keys={}; let spaceAt=0;
 addEventListener("keydown",function(e){
-  if(e.defaultPrevented || (e.target.closest?.("input, dialog") || (!running && e.target.closest?.("button, a"))) || document.querySelector(".sheet:not(.hide):not([hidden])"))return;
+  if(e.defaultPrevented || (e.target.closest?.("select, input, dialog") || (!running && e.target.closest?.("button, a"))) || document.querySelector(".sheet:not(.hide):not([hidden])"))return;
   if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();
   if((e.code==="Escape"||e.code==="KeyP")&&running&&!story.ending){togglePause();return;}
   if(gamePaused||story.ending)return;
@@ -12488,7 +12516,7 @@ addEventListener("keydown",function(e){
   syncKeys();
 });
 addEventListener("keyup",function(e){
-  if(e.target.closest?.("input, dialog") || document.querySelector(".sheet:not(.hide):not([hidden])")){keys[e.code]=false;return;}
+  if(e.target.closest?.("select, input, dialog") || document.querySelector(".sheet:not(.hide):not([hidden])")){keys[e.code]=false;return;}
   if(gamePaused||story.ending){keys[e.code]=false;return;}
   keys[e.code]=false;
   if(e.code==="Space"&&performance.now()-spaceAt<200){ kick(); P.hold=0; }
@@ -12709,10 +12737,10 @@ const SPEED_DISPLAY = 1.33;
 let introRenderedFrames=0,introReadyStarted=false,introCanStart=false;
 function markIntroFrameReady(){
   if(introReadyStarted||introEl.classList.contains("hide"))return;if(++introRenderedFrames<3)return;
-  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;goBtn.textContent="혼자 달리기";},900);
+  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;RiderLocale.text(goBtn, "혼자 달리기");},900);
 }
 function setPaused(v){
-  if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';pauseBtn.setAttribute('aria-label',gamePaused?'계속하기':'일시정지');
+  if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';RiderLocale.attr(pauseBtn, 'aria-label', gamePaused?'계속하기':'일시정지');
   if(!gamePaused && document.activeElement===pauseBtn)pauseBtn.blur();
   if(gamePaused){P.steerT=P.crouchT=0;P.hold=0;stickEl.classList.remove('on');touchId=null;mouseDown=false;}else{last=performance.now();audioStart();}
 }
@@ -12763,14 +12791,14 @@ function resultDetail(r){
     r.done?"남은 목숨 "+r.lives+"개":null,"기록 "+fmtTime(r.elapsed),(r.up|0)>0?"강화 "+(r.up|0):null].filter(Boolean).join(" · ");
 }
 function showResultCard(r){
-  document.getElementById("overTitle").textContent=r.done?"완주":"기록";
+  RiderLocale.text(document.getElementById("overTitle"), r.done?"완주":"기록");
   document.getElementById("rScore").textContent=r.score.toLocaleString();
-  document.getElementById("rDetail").textContent=resultDetail(r);
+  RiderLocale.text(document.getElementById("rDetail"), resultDetail(r));
   bestScore=Math.max(bestScore,r.score);
   try{ localStorage.setItem("jockey_best_score",String(bestScore)); }catch(e){}
   const riderBest=career.profile?.story.best || 0;
   document.getElementById("rBest").textContent=riderBest.toLocaleString();
-  document.getElementById("deviceBest").textContent=bestScore>riderBest?' · 이 기기 최고 '+bestScore.toLocaleString():'';
+  RiderLocale.text(document.getElementById("deviceBest"), bestScore>riderBest?' · 이 기기 최고 '+bestScore.toLocaleString():'');
   rankEl.className=RANK_URL&&!WORLD_TOUR?"rank on":"rank"; rankMsg.textContent=""; submitBtn.disabled=false;
   boardEl.innerHTML=""; loadBoard();
 }
@@ -12800,8 +12828,8 @@ submitBtn.addEventListener("click",function(){
   submitBtn.disabled=true;
   const body=JSON.stringify(Object.assign({name:name},lastResult));
   fetch(RANK_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:body,keepalive:true})
-    .then(function(){ rankMsg.textContent="등록됨"; setTimeout(loadBoard,1200); })
-    .catch(function(){ rankMsg.textContent="등록됨"; setTimeout(loadBoard,1200); });   // no-cors 환경에서도 실제로는 저장된다
+    .then(function(){ RiderLocale.text(rankMsg, "등록됨"); setTimeout(loadBoard,1200); })
+    .catch(function(){ RiderLocale.text(rankMsg, "등록됨"); setTimeout(loadBoard,1200); });   // no-cors 환경에서도 실제로는 저장된다
 });
 /* 순위표 조회 (JSONP) */
 const boardEl=document.getElementById("board");
@@ -12827,9 +12855,9 @@ function renderBoard(d){
     .filter(function(r){ return r.name; })
     .sort(function(a,b){ return b.score-a.score; }).slice(0,20);
   const esc=function(t){ return String(t).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
-  boardEl.innerHTML="<table>"+rows.map(function(r,i){ return "<tr><td>"+(i+1)+"</td><td>"+
-    "<div class=\"nm\"><span>"+esc(r.name)+"</span><span class=\"sc\">"+r.score.toLocaleString()+"점</span></div>"+
-    "<div class=\"bd\">"+esc(resultDetail(r))+"</div></td></tr>"; }).join("")+"</table>";
+  RiderLocale.html(boardEl, "<table>"+rows.map(function(r,i){ return "<tr><td>"+(i+1)+"</td><td>"+
+    "<div class=\"nm\"><span translate=\"no\">"+esc(r.name)+"</span><span class=\"sc\">"+r.score.toLocaleString()+"점</span></div>"+
+    "<div class=\"bd\">"+esc(resultDetail(r))+"</div></td></tr>"; }).join("")+"</table>");
 }
 nickEl.addEventListener("keydown",function(e){ e.stopPropagation(); if(e.key==="Enter") submitBtn.click(); });
 goBtn.addEventListener("click",start);
@@ -12841,8 +12869,8 @@ rankBtn.addEventListener("click",()=>{
   boardOnly=true;
   overEl.classList.add("boardonly");
   overEl.classList.remove("hide");
-  overTitleEl.textContent="랭킹";
-  againBtn.textContent="닫기";
+  RiderLocale.text(overTitleEl, "랭킹");
+  RiderLocale.text(againBtn, "닫기");
   loadBoard();
 });
 againBtn.addEventListener("click",()=>{
@@ -12850,8 +12878,8 @@ againBtn.addEventListener("click",()=>{
     boardOnly=false;
     overEl.classList.add("hide");
     overEl.classList.remove("boardonly");
-    overTitleEl.textContent="기록";
-    againBtn.textContent="다시 달리기";
+    RiderLocale.text(overTitleEl, "기록");
+    RiderLocale.text(againBtn, "다시 달리기");
     return;
   }
   story.ending=false;start();
@@ -12884,7 +12912,7 @@ function inspectWorldAt(z){
  refreshRoadTail();
  poseT=0;camInit=false;camera.position.set(P.x,H(P.x,z)+3,z-6.6);
  animateRider(.3,13);updateCamera(.5,13);world3D.update(0,13);
- const playBtn=document.getElementById('worldTourPlay');if(playBtn)playBtn.textContent='▶ 주행';
+ const playBtn=document.getElementById('worldTourPlay');if(playBtn)RiderLocale.text(playBtn, '▶ 주행');
 }
 function showWorldIntro(){
  if(!WORLD_TOUR)return;
@@ -12895,22 +12923,22 @@ function showWorldIntro(){
  reset();P.alive=false;poseT=1;introT=0;
  introEl.classList.remove('hide');overEl.classList.add('hide');hudEl.classList.remove('on');
  animateRider(1,0);introCamera(1);
- const play=document.getElementById('worldTourPlay');if(play)play.textContent='▶ 시작';
+ const play=document.getElementById('worldTourPlay');if(play)RiderLocale.text(play, '▶ 시작');
 }
 if(WORLD_TOUR){
  const tourStyle=document.createElement('style');tourStyle.textContent='@media(max-width:600px){.heroBottom{display:none}}';document.head.appendChild(tourStyle);
  const bar=document.createElement('div');bar.id='worldTourBar';
  bar.style.cssText='position:fixed;z-index:40;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100vw - 90px);width:max-content;flex-wrap:wrap;justify-content:center;padding:7px;background:#20312be8;border:1px solid #6e8177;border-radius:6px;backdrop-filter:blur(5px)';
- const makeButton=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.type='button';
+ const makeButton=(label,fn)=>{const b=document.createElement('button');RiderLocale.text(b, label);b.type='button';
   b.style.cssText='margin:0;width:auto;min-width:0;flex:0 0 auto;height:32px;padding:6px 9px;border:1px solid #718578;background:#31473b;color:#eef1e5;border-radius:3px;touch-action:manipulation;font:11px system-ui;letter-spacing:0;box-shadow:none';
   b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();fn();});bar.appendChild(b);return b;};
  makeButton('인트로',showWorldIntro);
  for(const[label,z]of [['창고',12],['첫 비',352],['약한 뒤틀림',990],['논밭',1600],['저수지',2050],['강 다리',2760],['철길',3125],['교차로',3515],['아파트',3720],['고가도로',3970],['산악 터널',4450],['검은 수면',5350],['좌초선',5900],['관람차',6740],['진짜 나선',7900],['관측소',9550],['싱크홀 전조',11040],['싱크홀',11320],['지하차도',11880],['자연동굴',12820],['활강',13480],['배수관',14250],['관 출구',15150],['다시 낮',15800],['부서진 길',17500],['자키 벌판',18350]])makeButton(label,()=>inspectWorldAt(z));
  const play=makeButton('▶ 시작',()=>{
   if(!running){start();worldInspectPaused=false;}else worldInspectPaused=!worldInspectPaused;
-  play.textContent=worldInspectPaused?'▶ 주행':'Ⅱ 정지';
+  RiderLocale.text(play, worldInspectPaused?'▶ 주행':'Ⅱ 정지');
  });play.id='worldTourPlay';document.body.appendChild(bar);
- const tag=document.createElement('div');tag.textContent='구간 미리보기 · 순위 미등록';tag.style.cssText='position:fixed;top:115px;right:14px;z-index:39;color:#eee;font:10px system-ui;background:#243330bb;padding:4px 7px;border-radius:3px;pointer-events:none';document.body.appendChild(tag);
+ const tag=document.createElement('div');RiderLocale.text(tag, '구간 미리보기 · 순위 미등록');tag.style.cssText='position:fixed;top:115px;right:14px;z-index:39;color:#eee;font:10px system-ui;background:#243330bb;padding:4px 7px;border-radius:3px;pointer-events:none';document.body.appendChild(tag);
 }
 
 let last=performance.now();
@@ -15125,8 +15153,7 @@ if(/[?&]tour=1/.test(location.search)){
         'button'
       );
 
-    button.textContent=
-      label;
+    RiderLocale.text(button, label);
 
     button.style.cssText=[
       'margin:0',

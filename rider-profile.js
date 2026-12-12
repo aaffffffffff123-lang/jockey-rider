@@ -85,9 +85,16 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
     return changed(from, to, result, '');
   }
 
-  function notice(text) {
+  function notice(text, riderName) {
     const el = byId('riderStatus');
-    el.textContent = text; el.hidden = false;
+    RiderLocale.text(el,text);
+    if (riderName) {
+      const nameEl = document.createElement('bdi');
+      nameEl.translate = false;
+      nameEl.textContent = riderName;
+      el.prepend(nameEl, ' · ');
+    }
+    el.hidden = false;
     clearTimeout(el.hideTimer);
     el.hideTimer = setTimeout(() => { el.hidden = true; }, 5500);
   }
@@ -156,7 +163,7 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
     }
     writeStore();
     document.body.classList.toggle('device-rider', guest);
-    byId('switchBtn').textContent = guest ? '라이더 불러오기' : '라이더 전환';
+    RiderLocale.text(byId('switchBtn'), guest ? '라이더 불러오기' : '라이더 전환');
     apply();
     shadow = clone(career.profile);
   }
@@ -316,19 +323,19 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
     ++request;
     mode = next;
     const linking = mode === 'link';
-    byId('riderTitle').textContent = linking ? '라이더 저장' : '라이더 불러오기';
-    byId('riderHint').textContent = linking
+    RiderLocale.text(byId('riderTitle'), linking ? '라이더 저장' : '라이더 불러오기');
+    RiderLocale.text(byId('riderHint'), linking
       ? '새 이름과 숫자 4자리를 정하면 지금까지의 기록과 장비를 다른 기기에서도 이어갈 수 있어요.'
-      : '저장할 때 정한 라이더 이름과 숫자 4자리를 입력하세요.';
-    submit.textContent = linking ? '이 기록 저장하기' : '불러오기';
+      : '저장할 때 정한 라이더 이름과 숫자 4자리를 입력하세요.');
+    RiderLocale.text(submit, linking ? '이 기록 저장하기' : '불러오기');
     byId('changeRiderMode').hidden = !career.guest;
-    byId('changeRiderMode').textContent = linking ? '기존 라이더 불러오기' : '현재 기록을 새 이름으로 저장';
+    RiderLocale.text(byId('changeRiderMode'), linking ? '기존 라이더 불러오기' : '현재 기록을 새 이름으로 저장');
     byId('deviceRider').hidden = linking || career.guest || !readStore().guest;
     byId('recentNames').replaceChildren();
     if (!linking) {
       for (const name of Object.keys(store.list).reverse().slice(0, 8)) {
         const chip = document.createElement('button');
-        chip.type = 'button'; chip.className = 'chip'; chip.textContent = name;
+        chip.type = 'button'; chip.className = 'chip'; chip.translate = false; chip.textContent = name;
         chip.onclick = () => {
           nameField.value = name;
           pinField.value = store.pins[name] || '';
@@ -356,12 +363,12 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
     event.preventDefault();
     if (submit.disabled) return;
     const name = nameField.value.trim(), pin = pinField.value;
-    if (!name || own(Object.prototype, name)) { message.textContent = '다른 라이더 이름을 입력하세요.'; nameField.focus(); return; }
-    if (!/^\d{4}$/.test(pin)) { message.textContent = '비밀번호는 숫자 4자리예요.'; pinField.focus(); return; }
+    if (!name || own(Object.prototype, name)) { RiderLocale.text(message, '다른 라이더 이름을 입력하세요.'); nameField.focus(); return; }
+    if (!/^\d{4}$/.test(pin)) { RiderLocale.text(message, '비밀번호는 숫자 4자리예요.'); pinField.focus(); return; }
     const ticket = ++request, linking = mode === 'link';
     const current = () => ticket === request && !suspended;
     submit.disabled = true;
-    message.textContent = '라이더를 확인하고 있어요…';
+    RiderLocale.text(message, '라이더를 확인하고 있어요…');
     try {
       await locked(name, async () => {
         if (!current()) return;
@@ -372,8 +379,8 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
           const exists = valid(reply,name);
           const onDevice = cached(name) && store.pins[name] === pin;
           if (!exists && !(onDevice && (!reply || missing(reply)))) {
-            message.textContent = !reply ? '서버에 연결하지 못했어요. 잠시 후 다시 시도하세요.'
-              : missing(reply) ? '저장된 라이더 이름을 찾을 수 없어요.' : '이름과 비밀번호를 다시 확인하세요.';
+            RiderLocale.text(message, !reply ? '서버에 연결하지 못했어요. 잠시 후 다시 시도하세요.'
+              : missing(reply) ? '저장된 라이더 이름을 찾을 수 없어요.' : '이름과 비밀번호를 다시 확인하세요.');
             return;
           }
           activate(onDevice ? cached(name) : reply.profile,name,pin,false);
@@ -392,9 +399,9 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
           } else schedule(retryDelay);
         } else {
           if (!career.guest || store.guestId !== guestId) {
-            message.textContent = '다른 화면에서 이미 라이더를 전환했어요.'; return;
+            RiderLocale.text(message, '다른 화면에서 이미 라이더를 전환했어요.'); return;
           }
-          if (!reply) { message.textContent = '서버에 연결하지 못했어요. 기록은 이 기기에 있어요.'; return; }
+          if (!reply) { RiderLocale.text(message, '서버에 연결하지 못했어요. 기록은 이 기기에 있어요.'); return; }
           const guest = store.guest;
           let attempt = store.pendingLink;
           if (!attempt || attempt.name !== name || attempt.id !== guest.linkId) attempt = null;
@@ -410,17 +417,17 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
               if (!writeStore()) throw new Error('storage');
             }
             // On retries keep the exact transfer snapshot. Later guest play is replayed once.
-            message.textContent = '기록을 저장하고 있어요…';
+            RiderLocale.text(message, '기록을 저장하고 있어요…');
             if (memoryOnly && !writeStore()) throw new Error('storage');
             await upload({...attempt.progress, name, linkId:attempt.id},pin);
             if (!current()) return;
             reply = await lookup(name,pin);
             if (!current()) return;
             if (!valid(reply,name) || !matches(reply.profile)) {
-              message.textContent = '서버 저장을 확인하지 못했어요. 기록은 이 기기에 있어요. 같은 이름으로 다시 시도하세요.'; return;
+              RiderLocale.text(message, '서버 저장을 확인하지 못했어요. 기록은 이 기기에 있어요. 같은 이름으로 다시 시도하세요.'); return;
             }
           } else if (!valid(reply,name) || !matches(reply.profile)) {
-            message.textContent = '이미 사용 중인 이름이에요. 다른 이름을 정하세요.'; return;
+            RiderLocale.text(message, '이미 사용 중인 이름이에요. 다른 이름을 정하세요.'); return;
           }
           readStore();
           if (store.guestId !== guestId || store.pendingLink?.id !== attempt.id) return;
@@ -434,10 +441,10 @@ function createRiderProfiles({career, key, normalize, apply, canRefresh, endpoin
           if (!same(merged,reply.profile)) schedule();
         }
         close();
-        notice(name + (linking ? ' · 라이더 저장 완료' : ' · 라이더를 불러왔어요'));
+        notice(linking ? '라이더 저장 완료' : '라이더를 불러왔어요',name);
       });
     } catch {
-      if (current()) message.textContent = '기록을 연결하지 못했어요. 기기에 보관된 기록으로 다시 시도할 수 있어요.';
+      if (current()) RiderLocale.text(message, '기록을 연결하지 못했어요. 기기에 보관된 기록으로 다시 시도할 수 있어요.');
     } finally { if (current()) submit.disabled = false; }
   }
   nameField.addEventListener('keydown', event => {

@@ -214,7 +214,7 @@ The original copyright header is also retained in the embedded script.
 .meBar{position:absolute;left:50%;transform:translateX(-50%);width:min(470px,calc(100% - 26px));bottom:calc(262px + env(safe-area-inset-bottom));pointer-events:auto;display:flex;align-items:center;gap:8px;padding:7px 8px 7px 14px;background:rgba(255,250,242,.9);border-radius:12px;box-shadow:0 6px 18px rgba(59,42,28,.14);font-size:13.5px;font-weight:800;color:var(--ink);text-align:left}
 @media (min-width:1024px){ .meBar{left:calc(18px + env(safe-area-inset-left));top:calc(18px + env(safe-area-inset-top));bottom:auto!important;transform:none;width:auto;max-width:380px} }
 .meBar #who{display:flex;align-items:baseline;gap:9px;flex:1;min-width:0;flex-wrap:wrap}
-.meBar #who:empty::before{content:"게스트";color:var(--ink-soft)}
+.meBar #who:empty::before{content:attr(data-guest-label);color:var(--ink-soft)}
 .meBar b{font-size:15px;white-space:nowrap}
 .meBar .money{color:#B35A00;white-space:nowrap}
 .meBar .off{color:#B35A00;font-size:11.5px;white-space:nowrap}
@@ -487,6 +487,24 @@ body.arena.game-on #arenaHud{display:flex}
   #riderStatus {position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#29251c;color:#fff;padding:10px 16px;border-radius:6px;font-size:14px;pointer-events:none;white-space:nowrap}
   #over .card {max-height:100%;overflow-y:auto;overscroll-behavior:contain}
 </style>
+
+<style>
+.ride-language{display:inline-flex;align-items:center;gap:7px;padding:4px 8px;border-radius:6px;background:#fff9ee;color:#3b2a1c;font:700 13px/1.2 system-ui,sans-serif;pointer-events:auto}
+.ride-language select{min-height:32px;max-width:48vw;color:inherit;background:#fff9ee;border:1px solid #b69c80;border-radius:4px;font:inherit}
+.heroHead .ride-language{margin-top:8px}
+#pauseLanguage{display:none;position:fixed;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 171px);z-index:26}
+#pause.paused ~ #pauseLanguage{display:inline-flex}
+html:lang(en) .heroHead .ko{font-size:min(13vw,98px)}
+html:lang(ja) .heroHead .ko{font-size:min(11vw,96px)}
+#riderStatus{white-space:normal;width:max-content;max-width:calc(100vw - 32px);overflow-wrap:anywhere}
+html:lang(en) .pkeys span{flex-basis:72px}
+@media(max-height:480px) and (orientation:landscape){
+  .heroHead .ride-language{position:fixed;right:14px;top:6px;margin:0}
+  .heroHead .ko{font-size:clamp(27px,9vh,58px)!important}
+}
+</style>
+<script src="messages.js"></script>
+<script src="locale.js"></script>
 <script src="rider-profile.js"></script>
 </head>
 <body>
@@ -523,8 +541,9 @@ body.arena.game-on #arenaHud{display:flex}
 <div id="count"></div>
 <button id="pause" type="button" aria-label="일시정지">Ⅱ</button>
 <a id="raceLobbyBack" class="modeBack" href="race.html">경주 준비로 나가기</a>
-<button id="arKick" type="button">발<br>구르기</button>
+<button id="arKick" type="button">발 구르기</button>
 <div id="sound">♪</div>
+<label id="pauseLanguage" class="ride-language"><span>언어</span><select data-rider-language><option value="auto">자동 선택</option><option value="ko" lang="ko" translate="no">한국어</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select></label>
 
 
 
@@ -534,9 +553,10 @@ body.arena.game-on #arenaHud{display:flex}
 <div class="heroHead">
   <div class="ko" data-t="자키 라이더">자키 라이더</div>
   <div class="raceTag">4인 경주</div>
+  <label class="ride-language"><span>언어</span><select data-rider-language><option value="auto">자동 선택</option><option value="ko" lang="ko" translate="no">한국어</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select></label>
 </div>
 
-  <div class="meBar" id="meBar"><div id="who"></div><button id="switchBtn" type="button">라이더 불러오기</button></div>
+  <div class="meBar" id="meBar"><div id="who" data-guest-label="게스트"></div><button id="switchBtn" type="button">라이더 불러오기</button></div>
   <div class="lobby">
     <div class="setup">
       <button type="button" class="tile two" id="tileTrack"><small>트랙</small><b id="tileTrackName">—</b><em id="tileTrackNote"></em></button>
@@ -625,6 +645,7 @@ body.arena.game-on #arenaHud{display:flex}
   </div>
 </div>
 
+<script>RiderLocale.init();</script>
 <script>
 /**
  * @license
@@ -7952,13 +7973,20 @@ function createWorld(api){
  const signs=[];
  function sign(text,w,h,x,y,z,rotation=0){
   const c=document.createElement('canvas');c.width=768;c.height=192;const ctx=c.getContext('2d');
+  function paintSign(){
   ctx.fillStyle='#384d45';ctx.fillRect(0,0,c.width,c.height);
   ctx.strokeStyle='#9ca791';ctx.lineWidth=8;ctx.strokeRect(10,10,748,172);
-  ctx.fillStyle='#dddccc';ctx.font='bold 105px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,384,102,700);
+  ctx.fillStyle='#dddccc';ctx.font='bold 105px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(RiderLocale.translate(text),384,102,700);
   // Worn paint, deliberately sparse so the lettering still reads from the aisle.
   const r=D.rng(text.length*71);ctx.fillStyle='rgba(28,36,31,.22)';
   for(let i=0;i<65;i++)ctx.fillRect(r()*768,r()*192,1+r()*7,1+r()*3);
-  const texture=new T.CanvasTexture(c);texture.encoding=T.sRGBEncoding;texture.anisotropy=2;
+  }
+  paintSign();
+  const texture=new T.CanvasTexture(c);
+  function redraw(){paintSign();texture.needsUpdate=true;}
+  window.addEventListener('rider-language',redraw);
+  texture.addEventListener('dispose',()=>window.removeEventListener('rider-language',redraw));
+  texture.encoding=T.sRGBEncoding;texture.anisotropy=2;
   const mat=new T.MeshLambertMaterial({map:texture,side:T.DoubleSide});
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);mesh.position.set(x,y,z);mesh.rotation.y=rotation;mesh.name='warehouse-placard';
   mesh.userData.range=[z,z];root.add(mesh);sections.push(mesh);signs.push({texture,mat});return mesh;
@@ -11520,7 +11548,7 @@ function beginStoryEnding(){
   lastResult=makeResult(true);window.JOCKEY_RESULT=lastResult;
   try{ if(typeof window.onJockeyFinish==="function") window.onJockeyFinish(lastResult); }catch(e){}
   try{ if(window.parent&&window.parent!==window) window.parent.postMessage({type:"jockey-result",result:lastResult},"*"); }catch(e){}
-  document.getElementById("endScore").innerHTML="<b>"+lastResult.score.toLocaleString()+"</b><span>"+resultDetail(lastResult)+"</span>";
+  RiderLocale.html(document.getElementById("endScore"), "<b>"+lastResult.score.toLocaleString()+"</b><span>"+resultDetail(lastResult)+"</span>");
   document.getElementById("endRank").style.display=WORLD_TOUR?"none":"";
   hudEl.classList.remove("on");powEl.className="pow";stickEl.classList.remove("on");touchId=null;
 
@@ -12678,7 +12706,7 @@ function releaseCrouch(){
   P.hold=0;
 }
 addEventListener("touchstart",function(e){
-  if(!running||gamePaused||(e.target.closest&&e.target.closest("button,input,#sound,#pause")))return;
+  if(!running||gamePaused||(e.target.closest&&e.target.closest("select,button,input,#sound,#pause")))return;
   if(touchId===null){ const t=e.changedTouches[0]; touchId=t.identifier; stickStart(t.clientX,t.clientY); }
   e.preventDefault();
 },{passive:false});
@@ -12701,7 +12729,7 @@ addEventListener("mouseup",function(){ if(mouseDown){mouseDown=false;stickEnd();
 
 const keys={}; let spaceAt=0;
 addEventListener("keydown",function(e){
-  if(e.defaultPrevented || (e.target.closest?.("input, dialog") || (!running && e.target.closest?.("button, a"))) || document.querySelector(".sheet:not(.hide):not([hidden])"))return;
+  if(e.defaultPrevented || (e.target.closest?.("select, input, dialog") || (!running && e.target.closest?.("button, a"))) || document.querySelector(".sheet:not(.hide):not([hidden])"))return;
   if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();
   if((e.code==="Escape"||e.code==="KeyP")&&running&&!story.ending){togglePause();return;}
   if(gamePaused||story.ending)return;
@@ -12714,7 +12742,7 @@ addEventListener("keydown",function(e){
   syncKeys();
 });
 addEventListener("keyup",function(e){
-  if(e.target.closest?.("input, dialog") || document.querySelector(".sheet:not(.hide):not([hidden])")){keys[e.code]=false;return;}
+  if(e.target.closest?.("select, input, dialog") || document.querySelector(".sheet:not(.hide):not([hidden])")){keys[e.code]=false;return;}
   if(gamePaused||story.ending){keys[e.code]=false;return;}
   keys[e.code]=false;
   if(e.code==="Space"&&performance.now()-spaceAt<200){ kick(); P.hold=0; }
@@ -12946,7 +12974,7 @@ const SPEED_DISPLAY = 1.33;
 let introRenderedFrames=0,introReadyStarted=false,introCanStart=false;
 function markIntroFrameReady(){
   if(introReadyStarted||introEl.classList.contains("hide"))return;if(++introRenderedFrames<3)return;
-  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;goBtn.textContent="경주 시작";
+  introReadyStarted=true;document.body.classList.add("scene-ready");setTimeout(()=>{introCanStart=true;goBtn.disabled=false;RiderLocale.text(goBtn, "경주 시작");
     const url=new URL(location.href);
     if(url.searchParams.get('start')==='1' && !shopFromMain && !WORLD_TOUR){
       url.searchParams.delete('start');history.replaceState(null,'',url);
@@ -12955,7 +12983,7 @@ function markIntroFrameReady(){
   },900);
 }
 function setPaused(v){
-  if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';pauseBtn.setAttribute('aria-label',gamePaused?'계속하기':'일시정지');
+  if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';RiderLocale.attr(pauseBtn, 'aria-label', gamePaused?'계속하기':'일시정지');
   if(!gamePaused && document.activeElement===pauseBtn)pauseBtn.blur();
   if(gamePaused){P.steerT=P.crouchT=0;P.hold=0;stickEl.classList.remove('on');touchId=null;mouseDown=false;}else{last=performance.now();audioStart();}
 }
@@ -12999,9 +13027,9 @@ function resultDetail(r){
     r.done?"남은 목숨 "+r.lives+"개":null,"기록 "+fmtTime(r.elapsed)].filter(Boolean).join(" · ");
 }
 function showResultCard(r){
-  document.getElementById("overTitle").textContent=r.done?"완주":"기록";
+  RiderLocale.text(document.getElementById("overTitle"), r.done?"완주":"기록");
   document.getElementById("rScore").textContent=r.score.toLocaleString();
-  document.getElementById("rDetail").textContent=resultDetail(r);
+  RiderLocale.text(document.getElementById("rDetail"), resultDetail(r));
   bestScore=Math.max(bestScore,r.score);
   try{ localStorage.setItem("jockey_best_score",String(bestScore)); }catch(e){}
   document.getElementById("rBest").textContent=bestScore.toLocaleString();
@@ -13034,8 +13062,8 @@ submitBtn.addEventListener("click",function(){
   submitBtn.disabled=true;
   const body=JSON.stringify(Object.assign({name:name},lastResult));
   fetch(RANK_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:body,keepalive:true})
-    .then(function(){ rankMsg.textContent="등록됨"; setTimeout(loadBoard,1200); })
-    .catch(function(){ rankMsg.textContent="등록됨"; setTimeout(loadBoard,1200); });   // no-cors 환경에서도 실제로는 저장된다
+    .then(function(){ RiderLocale.text(rankMsg, "등록됨"); setTimeout(loadBoard,1200); })
+    .catch(function(){ RiderLocale.text(rankMsg, "등록됨"); setTimeout(loadBoard,1200); });   // no-cors 환경에서도 실제로는 저장된다
 });
 /* 순위표 조회 (JSONP) */
 const boardEl=document.getElementById("board");
@@ -13061,9 +13089,9 @@ function renderBoard(d){
     .filter(function(r){ return r.name; })
     .sort(function(a,b){ return b.score-a.score; }).slice(0,20);
   const esc=function(t){ return String(t).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
-  boardEl.innerHTML="<table>"+rows.map(function(r,i){ return "<tr><td>"+(i+1)+"</td><td>"+
-    "<div class=\"nm\"><span>"+esc(r.name)+"</span><span class=\"sc\">"+r.score.toLocaleString()+"점</span></div>"+
-    "<div class=\"bd\">"+esc(resultDetail(r))+"</div></td></tr>"; }).join("")+"</table>";
+  RiderLocale.html(boardEl, "<table>"+rows.map(function(r,i){ return "<tr><td>"+(i+1)+"</td><td>"+
+    "<div class=\"nm\"><span translate=\"no\">"+esc(r.name)+"</span><span class=\"sc\">"+r.score.toLocaleString()+"점</span></div>"+
+    "<div class=\"bd\">"+esc(resultDetail(r))+"</div></td></tr>"; }).join("")+"</table>");
 }
 nickEl.addEventListener("keydown",function(e){ e.stopPropagation(); if(e.key==="Enter") submitBtn.click(); });
 goBtn.addEventListener("click",start);
@@ -13075,8 +13103,8 @@ rankBtn.addEventListener("click",()=>{
   boardOnly=true;
   overEl.classList.add("boardonly");
   overEl.classList.remove("hide");
-  overTitleEl.textContent="랭킹";
-  againBtn.textContent="닫기";
+  RiderLocale.text(overTitleEl, "랭킹");
+  RiderLocale.text(againBtn, "닫기");
   loadBoard();
 });
 againBtn.addEventListener("click",()=>{
@@ -13084,8 +13112,8 @@ againBtn.addEventListener("click",()=>{
     boardOnly=false;
     overEl.classList.add("hide");
     overEl.classList.remove("boardonly");
-    overTitleEl.textContent="기록";
-    againBtn.textContent="다시";
+    RiderLocale.text(overTitleEl, "기록");
+    RiderLocale.text(againBtn, "다시");
     return;
   }
   story.ending=false;start();
@@ -13118,7 +13146,7 @@ function inspectWorldAt(z){
  refreshRoadTail();
  poseT=0;camInit=false;camera.position.set(P.x,H(P.x,z)+3,z-6.6);
  animateRider(.3,13);updateCamera(.5,13);world3D.update(0,13);
- const playBtn=document.getElementById('worldTourPlay');if(playBtn)playBtn.textContent='▶ 주행';
+ const playBtn=document.getElementById('worldTourPlay');if(playBtn)RiderLocale.text(playBtn, '▶ 주행');
 }
 function showWorldIntro(){
  if(!WORLD_TOUR)return;
@@ -13129,22 +13157,22 @@ function showWorldIntro(){
  reset();P.alive=false;poseT=1;introT=0;
  introEl.classList.remove('hide');overEl.classList.add('hide');hudEl.classList.remove('on');
  animateRider(1,0);introCamera(1);
- const play=document.getElementById('worldTourPlay');if(play)play.textContent='▶ 시작';
+ const play=document.getElementById('worldTourPlay');if(play)RiderLocale.text(play, '▶ 시작');
 }
 if(WORLD_TOUR){
  const tourStyle=document.createElement('style');tourStyle.textContent='@media(max-width:600px){.heroBottom{display:none}}';document.head.appendChild(tourStyle);
  const bar=document.createElement('div');bar.id='worldTourBar';
  bar.style.cssText='position:fixed;z-index:40;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100vw - 90px);width:max-content;flex-wrap:wrap;justify-content:center;padding:7px;background:#20312be8;border:1px solid #6e8177;border-radius:6px;backdrop-filter:blur(5px)';
- const makeButton=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.type='button';
+ const makeButton=(label,fn)=>{const b=document.createElement('button');RiderLocale.text(b, label);b.type='button';
   b.style.cssText='margin:0;width:auto;min-width:0;flex:0 0 auto;height:32px;padding:6px 9px;border:1px solid #718578;background:#31473b;color:#eef1e5;border-radius:3px;touch-action:manipulation;font:11px system-ui;letter-spacing:0;box-shadow:none';
   b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();fn();});bar.appendChild(b);return b;};
  makeButton('인트로',showWorldIntro);
  for(const[label,z]of [['창고',12],['첫 비',352],['약한 뒤틀림',990],['논밭',1600],['저수지',2050],['강 다리',2760],['철길',3125],['교차로',3515],['아파트',3720],['고가도로',3970],['산악 터널',4450],['검은 수면',5350],['좌초선',5900],['관람차',6740],['진짜 나선',7900],['관측소',9550],['싱크홀 전조',11040],['싱크홀',11320],['지하차도',11880],['자연동굴',12820],['활강',13480],['배수관',14250],['관 출구',15150],['다시 낮',15800],['부서진 길',17500],['자키 벌판',18350]])makeButton(label,()=>inspectWorldAt(z));
  const play=makeButton('▶ 시작',()=>{
   if(!running){start();worldInspectPaused=false;}else worldInspectPaused=!worldInspectPaused;
-  play.textContent=worldInspectPaused?'▶ 주행':'Ⅱ 정지';
+  RiderLocale.text(play, worldInspectPaused?'▶ 주행':'Ⅱ 정지');
  });play.id='worldTourPlay';document.body.appendChild(bar);
- const tag=document.createElement('div');tag.textContent='구간 미리보기 · 순위 미등록';tag.style.cssText='position:fixed;top:115px;right:14px;z-index:39;color:#eee;font:10px system-ui;background:#243330bb;padding:4px 7px;border-radius:3px;pointer-events:none';document.body.appendChild(tag);
+ const tag=document.createElement('div');RiderLocale.text(tag, '구간 미리보기 · 순위 미등록');tag.style.cssText='position:fixed;top:115px;right:14px;z-index:39;color:#eee;font:10px system-ui;background:#243330bb;padding:4px 7px;border-radius:3px;pointer-events:none';document.body.appendChild(tag);
 }
 
 let last=performance.now();
@@ -15360,8 +15388,7 @@ if(/[?&]tour=1/.test(location.search)){
         'button'
       );
 
-    button.textContent=
-      label;
+    RiderLocale.text(button, label);
 
     button.style.cssText=[
       'margin:0',
@@ -16149,7 +16176,7 @@ function raceFinishStep(){
   for(const R of RIDERS){
     if(R.finished||R.ghost||!R.alive||R.z<RACE_END)continue;
     R.finished=true;R.finishT=race.time;R.place=++race.finishCount;
-    if(R===P){race.playerDoneAt=race.time;SFX.finishLine(P.place);flashFinish();countEl.textContent=P.place+'위';countEl.className='on go';setTimeout(()=>{if(race.phase==='go')countEl.className='';},1500);}
+    if(R===P){race.playerDoneAt=race.time;SFX.finishLine(P.place);flashFinish();RiderLocale.text(countEl, P.place+'위');countEl.className='on go';setTimeout(()=>{if(race.phase==='go')countEl.className='';},1500);}
     else if(nearP(R))SFX.finishLine(0);
   }
   if(P.finished&&!race.over){
@@ -16166,7 +16193,7 @@ function raceCountStep(dt){
   race.count-=dt;
   const n=Math.ceil(race.count);
   const label=n>=3?'3':n===2?'2':n===1?'1':'출발';
-  if(countEl.textContent!==label){countEl.textContent=label;countEl.className='on'+(label==='출발'?' go':'');SFX.count(label==='출발');}
+  if(countEl.textContent!==RiderLocale.translate(label)){RiderLocale.text(countEl, label);countEl.className='on'+(label==='출발'?' go':'');SFX.count(label==='출발');}
   if(race.count<=0){race.phase='go';race.time=0;ghostRecStart();countEl.className='on go';setTimeout(()=>{if(race.phase==='go')countEl.className='';},700);}
 }
 function raceStep(dt){
@@ -16194,18 +16221,18 @@ function raceOver(){
   const careerHtml=careerAfterRace(r);
   const lines=st.map((R,i)=>{
     const tt=R.finished?R.finishT:R.estT,gap=R===P?'':(tt<P.finishT?'−':'+')+Math.abs(tt-P.finishT).toFixed(1)+'s';
-    return '<div class="rrow'+(R===P?' me':'')+'"><b>'+(i+1)+'</b><i style="background:'+R.col+'"></i><span>'+R.name+'</span><em>'+(R.finished?'':'≈')+fmtT(tt)+'</em><small>'+gap+'</small></div>';
+    return '<div class="rrow'+(R===P?' me':'')+'"><b>'+(i+1)+'</b><i style="background:'+R.col+'"></i><span>'+riderNameHTML(R)+'</span><em>'+(R.finished?'':'≈')+fmtT(tt)+'</em><small>'+gap+'</small></div>';
   }).join('');
-  document.getElementById('overTitle').textContent=raceTrack.solo?'완주':P.place+'위';
+  RiderLocale.text(document.getElementById('overTitle'), raceTrack.solo?'완주':P.place+'위');
   document.getElementById('rScore').textContent=fmtT(elapsed);
-  document.getElementById('rDetail').innerHTML='<div class="rlist">'+lines+'</div>'+careerHtml+'<div class="rmeta">'+raceTrack.name+' · '+r.tierName+' · 파렛트 '+P.pallets+'단 · 몸싸움 '+P.bumps+'회 · 부순 차 '+(P.carSmash||0)+'대</div>';
+  RiderLocale.html(document.getElementById('rDetail'), '<div class="rlist">'+lines+'</div>'+careerHtml+'<div class="rmeta">'+raceTrack.name+' · '+r.tierName+' · 파렛트 '+P.pallets+'단 · 몸싸움 '+P.bumps+'회 · 부순 차 '+(P.carSmash||0)+'대</div>');
   const recordKey=(raceTrack.solo?'s':ghost.mode?'g':'t'+r.tier)+':'+raceTrack.id;
   document.getElementById('rBest').textContent=fmtT(career.profile.best[recordKey]);
   rankEl.className='rank';rankMsg.textContent='';
   boardEl.innerHTML='';loadBoard();
   if(P.place===1)setTimeout(()=>SFX.best(),500);else SFX.gameOver();
   hudEl.classList.remove('on');powEl.className='pow';
-  clearBoardOnly();document.getElementById('overTitle').textContent=raceTrack.solo?'완주':P.place+'위';
+  clearBoardOnly();RiderLocale.text(document.getElementById('overTitle'), raceTrack.solo?'완주':P.place+'위');
   overEl.classList.remove('hide');stickEl.classList.remove('on');touchId=null;P.steerT=0;P.crouchT=0;
 }
 resultDetail=function(r){
@@ -16220,13 +16247,17 @@ renderBoard=function(d){
   const rows=list.map(r=>({name:String(r.name||"").slice(0,12),score:Number(r.score)||0,elapsed:Number(r.elapsed)||0,place:Number(r.place)||0,tier:Number(r.tier)||0,tierName:r.tierName||'',track:r.track||'',trackName:r.trackName||'',carry:Number(r.carry)||0,got:Number(r.got)||0,dist:Number(r.dist)||0,done:Number(r.done)||0}))
     .filter(r=>r.name&&r.elapsed>0&&(!r.track||r.track===raceTrack.id)).sort((a,b)=>(b.tier-a.tier)||(a.place-b.place)||(a.elapsed-b.elapsed)).slice(0,30);
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  boardEl.innerHTML="<table>"+rows.map((r,i)=>"<tr><td>"+(i+1)+"</td><td><div class=\"nm\"><span>"+esc(r.name)+"</span><span class=\"sc\">"+fmtT(r.elapsed)+"</span></div><div class=\"bd\">"+esc(resultDetail(r))+"</div></td></tr>").join("")+"</table>";
+  RiderLocale.html(boardEl, "<table>"+rows.map((r,i)=>"<tr><td>"+(i+1)+"</td><td><div class=\"nm\"><span translate=\"no\">"+esc(r.name)+"</span><span class=\"sc\">"+fmtT(r.elapsed)+"</span></div><div class=\"bd\">"+esc(resultDetail(r))+"</div></td></tr>").join("")+"</table>");
 };
 
 /* ---- HUD ---- */
 const rposEl=document.getElementById('rpos'),rgapEl=document.getElementById('rgap'),rtrackEl=document.getElementById('rtrack');
 const trackMarks=RIDERS.map(R=>{const m=document.createElement('i');m.style.background=R.col;if(R===P)m.className='me';rtrackEl.appendChild(m);return m;});
 let raceHudAcc=0;
+function riderNameHTML(r){
+  const safe=esc(r.name);
+  return r.ghost ? '<bdi translate="no">'+safe+'</bdi>' : '<bdi>'+safe+'</bdi>';
+}
 function raceHud(dt){
   if(AR.on)return;
   raceHudAcc+=dt;if(raceHudAcc<.1)return;raceHudAcc=0;
@@ -16236,9 +16267,9 @@ function raceHud(dt){
   const ahead=st[pos-2],behind=st[pos];
   const gapOf=(O)=>{const dz=Math.abs(O.z-P.z),v=Math.max(8,Math.min(Math.hypot(O.vx,O.vz),Math.hypot(P.vx,P.vz))||8);return (dz/v).toFixed(1)+'s';};
   let txt='';
-  if(ahead)txt+='<span>↑ '+ahead.name+' '+gapOf(ahead)+'</span>';else txt+='<span class="lead">선두</span>';
-  if(behind)txt+='<span>↓ '+behind.name+' '+gapOf(behind)+'</span>';
-  rgapEl.innerHTML=txt;
+  if(ahead)txt+='<span>↑ '+riderNameHTML(ahead)+' '+gapOf(ahead)+'</span>';else txt+='<span class="lead">선두</span>';
+  if(behind)txt+='<span>↓ '+riderNameHTML(behind)+' '+gapOf(behind)+'</span>';
+  RiderLocale.html(rgapEl, txt);
   RIDERS.forEach((R,i)=>{const k=clamp((R.z-(race.z0||0))/Math.max(1,RACE_END-(race.z0||0)),0,1);trackMarks[i].style.top=((1-k)*100).toFixed(1)+'%';trackMarks[i].style.display=(R.alive||R===P)?'':'none';});
 }
 
@@ -16292,14 +16323,14 @@ function raceHud(dt){
       if(picked)ghostSetup(picked);
       race.phase='count';race.count=3.3;race.t=0;race.time=0;
       courseRun.door=false;world3D.resetDock();
-      goBtn.disabled=false;goBtn.textContent='경주 시작';
+      goBtn.disabled=false;RiderLocale.text(goBtn, '경주 시작');
     };
     document.body.classList.toggle('solo',!!raceTrack.solo);
     if(raceTrack.solo){begin([]);return;}                       // 솔로: 상대 없이 혼자 달린다
     if(raceTrack.arena){begin(null);return;}                    // 콜로세움: AI 상대만
     if(ghost.mode){
-      if(ghost.loading)return;ghost.loading=true;goBtn.disabled=true;goBtn.textContent='동료 기록 불러오는 중…';
-      ghostPrepare(picked=>{ghost.loading=false;if(!picked||!picked.length){ghost.mode=false;paintMode();goBtn.disabled=false;goBtn.textContent='경주 시작';alert('아직 올라온 동료 기록이 없습니다. AI 사다리로 시작합니다.');begin(null);return;}begin(picked);});
+      if(ghost.loading)return;ghost.loading=true;goBtn.disabled=true;RiderLocale.text(goBtn, '동료 기록 불러오는 중…');
+      ghostPrepare(picked=>{ghost.loading=false;if(!picked||!picked.length){ghost.mode=false;paintMode();goBtn.disabled=false;RiderLocale.text(goBtn, '경주 시작');alert(RiderLocale.translate('아직 올라온 동료 기록이 없습니다. AI 사다리로 시작합니다.'));begin(null);return;}begin(picked);});
       return;
     }
     begin(null);
@@ -16307,7 +16338,7 @@ function raceHud(dt){
   goBtn.removeEventListener('click',st0);goBtn.addEventListener('click',start);
   const uh0=updateHud;
   updateHud=function(dt,sp){uh0(dt,sp);distEl.textContent=Math.max(0,Math.round(RACE_END-P.z));raceHud(dt);};
-  document.querySelector('#over .bestline').firstChild.textContent='내 최고 기록 ';
+  RiderLocale.text(document.querySelector('#over .bestline').firstChild, '내 최고 기록 ');
 }
 window.__race={race,P,AI,RIDERS,standings,cx,H,LOOSE,setStack,items:()=>chunks.map(c=>[c.z0,c.pallet.visible,c.pallet.userData.taken,+c.pallet.position.z.toFixed(0),c.batt.visible,c.baton.visible]).filter(x=>x[1]||x[4]||x[5]),sim:function(dt,n,auto){const out=[];for(let i=0;i<n;i++){if(race.over)break;
   if(auto)window.__race.auto=true;
@@ -16473,13 +16504,13 @@ function refreshIntro(){
   const p=career.profile;
   if(!p){whoEl.innerHTML='';tierRow.innerHTML='';refreshLobby();return;}
   const L=curLadder();
-  whoEl.innerHTML='<b>'+esc(p.name)+'</b><span class="money">'+p.money.toLocaleString()+'원</span>'+(career.online?'':'<span class="off">이 기기 저장</span>');
+  RiderLocale.html(whoEl, (career.guest?'<b>':'<b translate="no">')+esc(p.name)+'</b><span class="money">'+p.money.toLocaleString()+'원</span>'+(career.online?'':'<span class="off">이 기기 저장</span>'));
   tierRow.innerHTML='';
   TIERS.forEach((tt,i)=>{
     const b=document.createElement('button');b.type='button';
     const ok=tierUnlocked(i),w=L.wins[i]||0;
-    if(tt.hidden&&!ok){b.innerHTML='<b>'+(i+1)+'</b><span><strong>?</strong></span>';b.disabled=true;tierRow.appendChild(b);return;}
-    b.innerHTML='<b>'+(i+1)+'</b><span><strong>'+esc(tt.name)+'</strong><small>'+tt.riders.map(x=>esc(x.name)).join(' · ')+'</small></span><em>'+(ok?(w>0?w+'승 · ':'')+'상금 '+tt.prize.toLocaleString()+'원':(i>0?TIERS[i-1].name+' 이기면':''))+'</em>';
+    if(tt.hidden&&!ok){RiderLocale.html(b, '<b>'+(i+1)+'</b><span><strong>?</strong></span>');b.disabled=true;tierRow.appendChild(b);return;}
+    RiderLocale.html(b, '<b>'+(i+1)+'</b><span><strong>'+esc(tt.name)+'</strong><small>'+tt.riders.map(x=>esc(x.name)).join(' · ')+'</small></span><em>'+(ok?(w>0?w+'승 · ':'')+'상금 '+tt.prize.toLocaleString()+'원':(i>0?TIERS[i-1].name+' 이기면':''))+'</em>');
     b.disabled=!ok;b.classList.toggle('on',i===career.tier);b.classList.toggle('done',w>0);
     b.addEventListener('click',e=>{e.stopPropagation();if(!ok)return;L.tier=i;career.tier=i;saveProfile();refreshIntro();closePicker();});
     tierRow.appendChild(b);
@@ -16493,14 +16524,14 @@ function refreshLobby(){
   const p=career.profile;
   let tr=null,len=0,solo=false,arena=false;try{tr=raceTrack;len=trackLen();solo=!!raceTrack.solo;arena=!!raceTrack.arena;}catch(e){}
   let gm=false;try{gm=ghost.mode&&!solo&&!arena;}catch(e){}
-  $id('tileTrackName').textContent=tr?tr.name:'—';
-  $id('tileTrackNote').textContent=tr?(arena?'90초 · 파렛트 뺏기':(len/1000).toFixed(1)+'km'+(solo?' · 솔로':'')):'';
+  RiderLocale.text($id('tileTrackName'), tr?tr.name:'—');
+  RiderLocale.text($id('tileTrackNote'), tr?(arena?'90초 · 파렛트 뺏기':(len/1000).toFixed(1)+'km'+(solo?' · 솔로':'')):'');
   const t=TIERS[career.tier]||TIERS[0];
-  if(solo){$id('tileTierName').textContent='없음';$id('tileTierNote').textContent='혼자 달린다';}
-  else if(!p){$id('tileTierName').textContent='—';$id('tileTierNote').textContent='기본 상대';}
-  else{const w=curLadder().wins[career.tier]||0;$id('tileTierName').textContent=t.name;$id('tileTierNote').textContent=(career.tier+1)+'단계'+(w>0?' · '+w+'승':'')+' · 상금 '+t.prize.toLocaleString();}
-  $id('tileModeName').textContent=gm?'동료 고스트':'AI 사다리';
-  $id('tileModeNote').textContent=solo?'솔로 트랙':arena?'AI 상대만':gm?'동료 주행 기록 상대':'이기면 승급';
+  if(solo){RiderLocale.text($id('tileTierName'), '없음');RiderLocale.text($id('tileTierNote'), '혼자 달린다');}
+  else if(!p){$id('tileTierName').textContent='—';RiderLocale.text($id('tileTierNote'), '기본 상대');}
+  else{const w=curLadder().wins[career.tier]||0;RiderLocale.text($id('tileTierName'), t.name);RiderLocale.text($id('tileTierNote'), (career.tier+1)+'단계'+(w>0?' · '+w+'승':'')+' · 상금 '+t.prize.toLocaleString());}
+  RiderLocale.text($id('tileModeName'), gm?'동료 고스트':'AI 사다리');
+  RiderLocale.text($id('tileModeNote'), solo?'솔로 트랙':arena?'AI 상대만':gm?'동료 주행 기록 상대':'이기면 승급');
   $id('tileTier').classList.toggle('dim',gm||solo);$id('tileMode').classList.toggle('dim',solo||arena);
   placeMe();
 }
@@ -16509,7 +16540,7 @@ function placeMe(){const L=document.querySelector('.lobby'),M=$id('meBar');if(L&
 addEventListener('resize',()=>setTimeout(placeMe,50));
 /* 트랙·상대 고르는 시트 */
 const pickerEl=$id('picker'),pickTitle=$id('pickTitle');
-function openPicker(kind){pickTitle.textContent=kind==='track'?'트랙':'상대';trackRow.classList.toggle('on',kind==='track');tierRow.classList.toggle('on',kind==='tier');pickerEl.classList.remove('hide');}
+function openPicker(kind){RiderLocale.text(pickTitle, kind==='track'?'트랙':'상대');trackRow.classList.toggle('on',kind==='track');tierRow.classList.toggle('on',kind==='tier');pickerEl.classList.remove('hide');}
 function closePicker(){pickerEl.classList.add('hide');}
 $id('tileTrack').addEventListener('click',e=>{e.stopPropagation();openPicker('track');});
 $id('tileTier').addEventListener('click',e=>{e.stopPropagation();if(!career.profile)return;if(raceTrack.solo)return;openPicker('tier');});
@@ -16523,7 +16554,7 @@ const shopEl=document.getElementById('shop'),shopBody=document.getElementById('s
 let shopTab='parts',tryOn=null;                                   // tryOn: 사기 전에 입어 보는 항목 {kind,id}
 const shopFromMain=new URLSearchParams(location.search).get('shop')==='1';   // 본편에서 바로 들어온 경우: 닫으면 본편으로
 
-function openShop(){if(!career.profile)return;tryOn=null;shopEl.classList.remove('hide');document.getElementById('shopClose').textContent=shopFromMain?'모드 선택으로':'닫기';try{pv.spinReset=true;}catch(e){}renderShop();}
+function openShop(){if(!career.profile)return;tryOn=null;shopEl.classList.remove('hide');RiderLocale.text(document.getElementById('shopClose'), shopFromMain?'모드 선택으로':'닫기');try{pv.spinReset=true;}catch(e){}renderShop();}
 function closeShop(){shopEl.classList.add('hide');tryOn=null;try{dressPlayer();}catch(e){}if(shopFromMain){location.href='index.html';return;}refreshIntro();}
 const DEFAULT_COS={vest:'lime',jack:'orange',hat:'helm',vestStyle:'plain',parts:[],veh:'jack'};
 function curCos(){const p=career.profile,c=p?p.cos:DEFAULT_COS;return{vest:c.vest||'lime',jack:c.jack||'orange',hat:c.hat||'helm',vestStyle:c.vestStyle||'plain',parts:(c.parts||[]).slice(),veh:c.veh||'jack'};}
@@ -16573,7 +16604,7 @@ function renderShop(){
   }else{
     html+=TRY_NOTE+'<div class="cgrid">'+HATS.map(c=>cell('hat',c)).join('')+'</div>';
   }
-  shopBody.innerHTML=html;
+  RiderLocale.html(shopBody, html);
   try{pvRefresh();thumbFill();}catch(e){console.warn('showcase',e);}
 }
 const PART_REFUND=.8;                                                            // 부품 초기화 환불 비율
@@ -16590,7 +16621,7 @@ shopBody.addEventListener('click',e=>{
   }
   e.stopPropagation();if(row&&row.dataset.sel)shopPart=row.dataset.sel;
   const p=career.profile;
-  if(b.dataset.preset){const spent=partsSpent(p);if(spent<=0)return;const back=Math.floor(spent*PART_REFUND);if(!confirm('부품 강화를 전부 0으로 되돌리고 '+back.toLocaleString()+'원을 돌려받습니다. 진행할까요?'))return;p.money+=back;p.parts={wheel:0,frame:0,handle:0,fork:0};SFX.clean();}
+  if(b.dataset.preset){const spent=partsSpent(p);if(spent<=0)return;const back=Math.floor(spent*PART_REFUND);if(!confirm(RiderLocale.translate('부품 강화를 전부 0으로 되돌리고 '+back.toLocaleString()+'원을 돌려받습니다. 진행할까요?')))return;p.money+=back;p.parts={wheel:0,frame:0,handle:0,fork:0};SFX.clean();}
   else if(b.dataset.part){const k=b.dataset.part,lv=p.parts[k];if(lv>=5)return;const cost=PART_COST[lv];if(p.money<cost)return;p.money-=cost;p.parts[k]=lv+1;SFX.pallet(lv+1);}
   else if(b.dataset.buy){const kind=b.dataset.buy,c=itemOf(kind,b.dataset.id);if(!c||p.money<c.cost)return;p.money-=c.cost;(p.cos.owned[kind]=p.cos.owned[kind]||[]).push(c.id);if(kind==='parts'){if(p.cos.parts.length<3)p.cos.parts.push(c.id);}else p.cos[kind]=c.id;SFX.baton();}
   else if(b.dataset.gear){const id=b.dataset.id;if(b.dataset.gear==='on'){if(p.cos.parts.length<3&&!p.cos.parts.includes(id))p.cos.parts.push(id);}else p.cos.parts=p.cos.parts.filter(x=>x!==id);SFX.clean();}
@@ -16605,7 +16636,7 @@ document.getElementById('shopStrip').addEventListener('click',e=>{e.stopPropagat
 });
 document.getElementById('shopBtn').addEventListener('click',e=>{e.stopPropagation();openShop();});
 document.getElementById('toShop').addEventListener('click',e=>{e.stopPropagation();openShop();});
-function clearBoardOnly(){boardOnly=false;overEl.classList.remove('boardonly');overTitleEl.textContent='기록';againBtn.textContent='다시';}
+function clearBoardOnly(){boardOnly=false;overEl.classList.remove('boardonly');RiderLocale.text(overTitleEl, '기록');RiderLocale.text(againBtn, '다시');}
 function goIntro(){
   try{if(AR.on||AR.built)arenaTeardown();}catch(e){}
   clearBoardOnly();
@@ -16817,7 +16848,7 @@ function pvShow(mode){
   pv.model=made.g;pv.stage.add(pv.model);
   if(pv.spinReset){pv.stage.rotation.y=-.4;pv.spinReset=false;}      // 열 때만 정면 근처, 그 뒤엔 돌던 각도 그대로
   pvLook(made.cy,made.dist,made.pitch);
-  pv.mode=mode;capEl.textContent=cap;
+  pv.mode=mode;RiderLocale.text(capEl, cap);
   // 홀로그램·펄 도색은 미리보기에서도 색이 돈다
   pv.anim=null;const pt=itemOf('jack',cos.jack);
   if(pt&&pt.anim&&!isPart&&mode!=='hat'){const A=[],B=[];pv.model.traverse(o=>{if(!o.isMesh)return;if(o.userData.paintA)A.push(o.material);else if(o.userData.paintB)B.push(o.material);});pv.anim={pt,A,B,t:Math.random()};}
@@ -17696,7 +17727,7 @@ function arenaHud(force){
   const left=Math.max(0,AR.dur-AR.t),st=arenaRank();
   el.querySelector('.arTime').textContent=Math.ceil(left);
   el.classList.toggle('late',left<=15&&left>0);
-  el.querySelector('.arRows').innerHTML=st.map((R,i)=>'<div class="arRow'+(R===P?' mine':'')+'"><i style="background:'+R.col+'"></i><span>'+esc(R.name)+'</span><b>'+R.pallets+'</b></div>').join('');
+  RiderLocale.html(el.querySelector('.arRows'), st.map((R,i)=>'<div class="arRow'+(R===P?' mine':'')+'"><i style="background:'+R.col+'"></i><span>'+riderNameHTML(R)+'</span><b>'+R.pallets+'</b></div>').join(''));
 }
 function arenaOver(){
   AR.ended=true;
@@ -17709,15 +17740,15 @@ function arenaOver(){
     score:P.pallets*1000+career.tier*100000-P.place,date:date};
   lastResult=r;window.JOCKEY_RESULT=r;
   const careerHtml=careerAfterRace(r);
-  const lines=st.map((R,i)=>'<div class="rrow'+(R===P?' me':'')+'"><b>'+(i+1)+'</b><i style="background:'+R.col+'"></i><span>'+esc(R.name)+'</span><em>'+R.pallets+'장</em><small>'+(R===P?'':(R.pallets>P.pallets?'+':'−')+Math.abs(R.pallets-P.pallets))+'</small></div>').join('');
-  document.getElementById('overTitle').textContent=P.place+'위';
-  document.getElementById('rScore').textContent=P.pallets+'장';
-  document.getElementById('rDetail').innerHTML='<div class="rlist">'+lines+'</div>'+careerHtml+'<div class="rmeta">'+raceTrack.name+' · '+TIERS[career.tier].name+' · 주운 파렛트 '+P.palGot+'장 · 몸싸움 '+P.bumps+'회</div>';
-  document.getElementById('rBest').textContent=career.profile.best['a:'+raceTrack.id]+'장';
+  const lines=st.map((R,i)=>'<div class="rrow'+(R===P?' me':'')+'"><b>'+(i+1)+'</b><i style="background:'+R.col+'"></i><span>'+riderNameHTML(R)+'</span><em>'+R.pallets+'장</em><small>'+(R===P?'':(R.pallets>P.pallets?'+':'−')+Math.abs(R.pallets-P.pallets))+'</small></div>').join('');
+  RiderLocale.text(document.getElementById('overTitle'), P.place+'위');
+  RiderLocale.text(document.getElementById('rScore'), P.pallets+'장');
+  RiderLocale.html(document.getElementById('rDetail'), '<div class="rlist">'+lines+'</div>'+careerHtml+'<div class="rmeta">'+raceTrack.name+' · '+TIERS[career.tier].name+' · 주운 파렛트 '+P.palGot+'장 · 몸싸움 '+P.bumps+'회</div>');
+  RiderLocale.text(document.getElementById('rBest'), career.profile.best['a:'+raceTrack.id]+'장');
   rankEl.className='rank';rankMsg.textContent='';boardEl.innerHTML='';loadBoard();
   if(P.place===1)setTimeout(()=>SFX.best(),500);else SFX.gameOver();
   hudEl.classList.remove('on');powEl.className='pow';
-  clearBoardOnly();document.getElementById('overTitle').textContent=P.place+'위';
+  clearBoardOnly();RiderLocale.text(document.getElementById('overTitle'), P.place+'위');
   overEl.classList.remove('hide');stickEl.classList.remove('on');touchId=null;P.steerT=0;P.crouchT=0;
   arenaTeardown();
 }
@@ -17777,7 +17808,7 @@ function refreshTracks(){
     const b=document.createElement('button');b.type='button';
     let best='';
     if(p&&p.best){const L=p.ladder&&p.ladder[t.id],tier=L?Math.min(L.tier||0,TIERS.length-1):0;const key=(t.solo?'s':'t'+tier)+':'+t.id;if(t.arena){if(p.best['a:'+t.id])best='최고 '+p.best['a:'+t.id]+'장';}else if(p.best[key])best='내 기록 '+fmtT(p.best[key]);}
-    b.innerHTML='<span><strong>'+t.name+(t.solo?' · 솔로':'')+'</strong><small>'+(t.arena?'90초':((t.b-t.a)/1000).toFixed(1)+'km')+' · '+t.note+'</small></span>'+(best?'<em>'+best+'</em>':'');
+    RiderLocale.html(b, '<span><strong>'+t.name+(t.solo?' · 솔로':'')+'</strong><small>'+(t.arena?'90초':((t.b-t.a)/1000).toFixed(1)+'km')+' · '+t.note+'</small></span>'+(best?'<em>'+best+'</em>':''));
     b.classList.toggle('on',t.id===raceTrack.id);
     b.addEventListener('click',e=>{e.stopPropagation();setTrack(t.id);saveProfile();closePicker();});
     trackRow.appendChild(b);
