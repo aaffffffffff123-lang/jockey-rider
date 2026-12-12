@@ -1,9 +1,9 @@
 // Korean source, then English, Japanese, Simplified Chinese and Traditional Chinese.
 const riderMessages = {
-  "자키 라이더": ["Jockey Rider","ジャッキライダー","托盘车骑手","拖板車騎士"],
+  "자키 라이더": ["Pallet Jack Rider","ジャッキライダー","托盘车骑手","拖板車騎士"],
   "언어": ["Language","言語","语言","語言"],
   "자동 선택": ["Auto","自動","自动","自動"],
-  "자키 라이더 · 4인 경주": ["Jockey Rider · Four-rider race","ジャッキライダー・4人レース","托盘车骑手 · 四人赛","拖板車騎士 · 四人賽"],
+  "자키 라이더 · 4인 경주": ["Pallet Jack Rider · Four-rider race","ジャッキライダー・4人レース","托盘车骑手 · 四人赛","拖板車騎士 · 四人賽"],
   "3D 화면을 열 수 없어요": ["Couldn’t open the 3D scene","3D画面を開けません","无法打开3D场景","無法開啟3D場景"],
   "브라우저에서 WebGL을 사용할 수 없어요. 그래픽 가속을 켜거나 다른 브라우저에서 열어 주세요.": ["WebGL is unavailable. Turn on graphics acceleration or open the game in another browser.","WebGLを使用できません。グラフィックアクセラレーションを有効にするか、別のブラウザで開いてください。","浏览器无法使用 WebGL。请打开图形加速或换一个浏览器。","瀏覽器無法使用 WebGL。請開啟圖形加速或換一個瀏覽器。"],
   "다시 시도": ["Try again","再試行","重试","重試"],
@@ -186,7 +186,7 @@ const riderMessages = {
   "사무용 의자": ["Office chair","事務椅子","办公椅","辦公椅"],
   "쇼핑카트": ["Shopping cart","買い物カート","购物车","購物車"],
   "킥보드": ["Kick scooter","キックボード","滑板车","滑板車"],
-  "자키 라이더 · 경주": ["Jockey Rider · Race","ジャッキライダー・レース","托盘车骑手 · 竞速赛","拖板車騎士 · 競速賽"],
+  "자키 라이더 · 경주": ["Pallet Jack Rider · Race","ジャッキライダー・レース","托盘车骑手 · 竞速赛","拖板車騎士 · 競速賽"],
   "경주 시작": ["Start race","レース開始","开始比赛","開始比賽"],
   "느긋": ["Easygoing","のんびり","悠闲","悠閒"],
   "보통": ["Normal","ふつう","普通","普通"],
