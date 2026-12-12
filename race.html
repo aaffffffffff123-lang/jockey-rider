@@ -15664,10 +15664,11 @@ function makeRig(spec){
   dressRig(rig,spec);
   return rig;
 }
-function drawTag(rig,text,col){
+function drawTag(rig,spec){
   const cv=rig.tagCanvas,c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
   c.font='900 40px Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
-  c.lineWidth=9;c.strokeStyle='rgba(42,33,24,.92)';c.lineJoin='round';c.strokeText(text,128,34);c.fillStyle=col;c.fillText(text,128,34);
+  const label=spec.playerName ? spec.name : RiderLocale.translate(spec.name);
+  c.lineWidth=9;c.strokeStyle='rgba(42,33,24,.92)';c.lineJoin='round';c.strokeText(label,128,34,244);c.fillStyle=spec.col;c.fillText(label,128,34,244);
   rig.tagTex.needsUpdate=true;
 }
 function dressRig(rig,spec){
@@ -15677,7 +15678,7 @@ function dressRig(rig,spec){
   try{applyHat(rig.ctx,spec.hat||'helm',spec.helm||0xF5C400);}catch(e){}
   try{applyVest(rig.bctx,spec.vestStyle||'plain');}catch(e){}
   try{applyParts(rig.pctx,spec.parts||[]);}catch(e){}
-  drawTag(rig,spec.name,spec.col);
+  drawTag(rig,spec);
 }
 function setTillerRig(rig,h){
   const ty=0.40+h,tz=0.04,len=Math.hypot(ty,tz),ang=Math.atan2(tz,ty);
@@ -15762,6 +15763,9 @@ const AI=ROSTER.map((spec,i)=>{
   const R=newRiderState();R.name=spec.name;R.col=spec.col;R.spec=spec;R.rig=makeRig(spec);
   R.ai={pers:spec.pers,tDec:Math.random()*.2,uT:0,uPrev:0,blind:0,over:0,kickT:.6+i*.25,decided:false,mist:0};
   return R;
+});
+window.addEventListener('rider-language',()=>{
+  for(const rider of AI)drawTag(rider.rig,rider.spec);
 });
 const RIDERS=[P,...AI];
 const race={phase:'idle',t:0,time:0,count:0,finishCount:0,playerDoneAt:-1,lock:false,over:false,slots:[]};
@@ -17425,7 +17429,7 @@ function ghostSetup(picked){
     const g=picked[i];
     if(!g){R.ghost=null;R.alive=false;R.rig.group.visible=false;R.rig.shadow.visible=false;R.rig.tag.visible=false;R.finished=true;R.finishT=1e9;R.z=-1e6;return;}
     const look=g.look||{},vest=COS.vest.find(x=>x.id===look.vest)||COS.vest[0],jk=COS.jack.find(x=>x.id===look.jack)||COS.jack[0];
-    const spec={name:String(g.name||'?').slice(0,12),col:GHOST_COLS[i],vest:vest.hex,jack:jk.hex,jackDark:jk.dark,helm:0xF5C400,hat:HAT_BY[look.hat]?look.hat:'helm',vestStyle:VEST_BY[look.vestStyle]?look.vestStyle:'plain',parts:Array.isArray(look.parts)?look.parts:[],veh:look.veh||'jack',pers:'speed'};
+    const spec={name:String(g.name||'?').slice(0,12),playerName:true,col:GHOST_COLS[i],vest:vest.hex,jack:jk.hex,jackDark:jk.dark,helm:0xF5C400,hat:HAT_BY[look.hat]?look.hat:'helm',vestStyle:VEST_BY[look.vestStyle]?look.vestStyle:'plain',parts:Array.isArray(look.parts)?look.parts:[],veh:look.veh||'jack',pers:'speed'};
     R.name=spec.name;R.col=spec.col;R.spec=spec;R.up=UP0;R.skill=1;R.motor=0;
     dressRig(R.rig,spec);applyRigGrades(R);try{setVehicle(R.rig,spec.veh||'jack');}catch(e){}
     R.rig.group.visible=true;R.rig.shadow.visible=true;R.alive=true;
