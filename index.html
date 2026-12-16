@@ -12547,9 +12547,41 @@ function loop(type,freq,q){                       // 연속음 채널: 노이즈
   src.connect(f); f.connect(g); g.connect(master); src.start();
   return {f:f,g:g};
 }
+// 조작 정지, 사용자 무음, 페이지 이탈은 각각 독립적으로 출력을 막는다.
+let audioAway=false, retryTimer=0, retryStep=0;
+const retryDelays=[60,250,750,1800,4000];
+function audioAllowed(){
+  return !muted&&!gamePaused&&!audioAway&&!document.hidden;
+}
+function audioInterrupted(){
+  return actx&&(actx.state==="suspended"||actx.state==="interrupted");
+}
+function cancelRetry(){
+  clearTimeout(retryTimer); retryTimer=0; retryStep=0;
+}
+function retryAudio(){
+  if(!audioAllowed()||!audioInterrupted()){cancelRetry();return;}
+  if(retryTimer||retryStep>=retryDelays.length)return;
+  retryTimer=setTimeout(()=>{
+    retryTimer=0;
+    if(!audioAllowed()||!audioInterrupted()){cancelRetry();return;}
+    resumeAudio();
+    retryAudio();
+  },retryDelays[retryStep++]);
+}
+function resumeAudio(){
+  try{actx.resume().catch(()=>{});}catch(_){}
+}
+function syncAudio(){
+  cancelRetry();
+  if(!actx)return;
+  // 일시정지 동안 예약음은 조용히 끝낸다. 복귀 때 지난 효과가 한꺼번에 울리지 않는다.
+  master.gain.value=audioAllowed()?0.9:0;
+  if(audioAllowed()&&audioInterrupted()){resumeAudio();retryAudio();}
+}
 function audioStart(){
-  if(actx){ if(actx.state==="suspended") actx.resume(); return; }
-  if(muted) return;
+  if(actx){syncAudio();return;}
+  if(!audioAllowed())return;
   try{
     actx=new (window.AudioContext||window.webkitAudioContext)();
     noiseBuf=mkNoise();
@@ -12574,6 +12606,9 @@ function audioStart(){
     const cf=actx.createBiquadFilter(); cf.type="lowpass"; cf.frequency.value=380;
     creak={g:actx.createGain()}; creak.g.gain.value=0;
     co.connect(cf); cf.connect(creak.g); creak.g.connect(master); co.start();
+    actx.onstatechange=retryAudio;
+    syncAudio();
+    preparePlunge().catch(()=>{});
   }catch(e){actx=null;}
 }
 /* ---- 원샷 부품 ---- */
@@ -12584,7 +12619,8 @@ function env(g,t,a,peak,d,curve){                 // 어택 → 피크 → 감�
   else g.gain.exponentialRampToValueAtTime(0.0001,t+a+d);
 }
 function tone(t,type,f0,f1,dur,peak,a,out){       // 오실레이터 한 방
-  const o=actx.createOscillator(), g=actx.createGain();
+  const ctx=(out||master).context;
+  const o=ctx.createOscillator(), g=ctx.createGain();
   o.type=type; o.frequency.setValueAtTime(f0,t);
   if(f1!==f0) o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
   env(g,t,a||0.003,peak,dur);
@@ -12592,20 +12628,22 @@ function tone(t,type,f0,f1,dur,peak,a,out){       // 오실레이터 한 방
   return o;
 }
 function hiss(t,ftype,f0,f1,q,dur,peak,a,out){    // 노이즈 한 방
-  const src=actx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+  const ctx=(out||master).context;
+  const src=ctx.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
   src.playbackRate.value=0.7+Math.random()*0.6;
-  const f=actx.createBiquadFilter(); f.type=ftype; f.frequency.setValueAtTime(f0,t);
+  const f=ctx.createBiquadFilter(); f.type=ftype; f.frequency.setValueAtTime(f0,t);
   if(f1!==f0) f.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
   f.Q.value=q||1;
-  const g=actx.createGain(); env(g,t,a||0.003,peak,dur);
+  const g=ctx.createGain(); env(g,t,a||0.003,peak,dur);
   src.connect(f); f.connect(g); g.connect(out||master); src.start(t); src.stop(t+dur+0.05);
 }
-function ring(t,freq,dur,peak,detune){            // 금속 울림: 배음 두 겹 + 미세 디튠
+function ring(t,freq,dur,peak,detune,out=master){
+  const ctx=out.context;            // 금속 울림: 배음 두 겹 + 미세 디튠
   for(const [m,k] of[[1,1],[2.76,0.45],[5.4,0.2]]){
-    const o=actx.createOscillator(), g=actx.createGain();
+    const o=ctx.createOscillator(), g=ctx.createGain();
     o.type="triangle"; o.frequency.value=freq*m; o.detune.value=(detune||0)+(Math.random()-0.5)*12;
     env(g,t,0.002,peak*k,dur*(1-0.25*(m-1)/4.4));
-    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.05);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t+dur+0.05);
   }
 }
 const PENTA=[0,2,4,7,9,12,14,16,19,21,24,26,28,31,33,36];
@@ -12616,9 +12654,48 @@ function marimba(t,freq,dur,peak){                // 나무/플라스틱 타악 
 }
 function now(){ return actx.currentTime+0.005; }
 
+// 급강하 한 번의 저음·금속음·파편을 같은 시간축으로 합성해 둔다.
+let plungeClip=null;
+function* plungeLayers(t,out){
+  yield tone(t,"sine",70,24,0.7,1.0,0.002,out);
+  yield hiss(t,"lowpass",6000,220,0.6,0.8,0.9,0.002,out);
+  for(const [i,d] of [0,0.09,0.17,0.28,0.4,0.55,0.72].entries()){
+    const k=1-i*0.11;
+    yield tone(t+d,"sine",130-i*9,34,0.3,0.75*k,0.002,out);
+    yield tone(t+d,"triangle",78-i*5,42,0.2,0.4*k,0.002,out);
+    yield hiss(t+d,"bandpass",1500+i*260,800,1,0.14,0.5*k,0.002,out);
+    yield ring(t+d+0.01,520-i*38,0.6,0.17*k,i%2?12:-6,out);
+  }
+  for(let i=0;i<10;i++){
+    const d=0.08+Math.random()*0.8;
+    yield hiss(t+d,"highpass",4200+Math.random()*4200,7000,2,0.05,0.14,0.001,out);
+  }
+  yield hiss(t+0.2,"lowpass",1400,260,0.8,1.5,0.35,0.05,out);
+  yield ring(t+0.9,196,1.4,0.1,0,out);
+}
+async function preparePlunge(){
+  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if(!Offline)return;
+  const idle=()=>new Promise(resolve=>{
+    if(window.requestIdleCallback)window.requestIdleCallback(resolve,{timeout:120});
+    else setTimeout(resolve,16);
+  });
+  await idle();
+  const rate=actx.sampleRate;
+  const offline=new Offline(1,Math.ceil(rate*2.4),rate);
+  let start=performance.now(), count=0;
+  for(const _ of plungeLayers(0,offline.destination)){
+    if(++count>=4||performance.now()-start>=1.5){
+      await idle();
+      start=performance.now(); count=0;
+    }
+  }
+  plungeClip=await offline.startRendering();
+}
+
 /* ---- 효과음 사전 ---- */
 const SFX={
-  ok:function(){ return !!actx&&!muted; },
+  ok:function(){ return !!actx&&audioAllowed()&&actx.state==="running"; },
   kick:function(push){ if(!this.ok())return; const t=now();
     hiss(t,"bandpass",1300,500,1.2,0.14,push?0.55:0.35,0.004);          // 신발이 아스팔트 긁는 소리
     tone(t,"sine",95,48,0.09,push?0.5:0.25,0.002);                        // 발 구르는 저음
@@ -12661,18 +12738,16 @@ const SFX={
     ring(t+.015,265,.85,.20,-3);ring(t+.065,415,.68,.13,8);
     for(let i=0;i<5;i++){const d=.14+i*.075;ring(t+d,580-i*63,.27,.075,0);}
   },
-  plunge:function(){ if(!this.ok())return; const t=now();
-    tone(t,"sine",70,24,0.7,1.0,0.002);
-    hiss(t,"lowpass",6000,220,0.6,0.8,0.9,0.002);
-    [0,0.09,0.17,0.28,0.4,0.55,0.72].forEach(function(d,i){ const k=1-i*0.11;
-      tone(t+d,"sine",130-i*9,34,0.3,0.75*k,0.002);
-      tone(t+d,"triangle",78-i*5,42,0.2,0.4*k,0.002);
-      hiss(t+d,"bandpass",1500+i*260,800,1,0.14,0.5*k,0.002);
-      ring(t+d+0.01,520-i*38,0.6,0.17*k,i%2?12:-6); });
-    for(let i=0;i<10;i++){ const d=0.08+Math.random()*0.8;
-      hiss(t+d,"highpass",4200+Math.random()*4200,7000,2,0.05,0.14,0.001); }
-    hiss(t+0.2,"lowpass",1400,260,0.8,1.5,0.35,0.05);
-    ring(t+0.9,196,1.4,0.1,0); },
+  plunge:function(){
+    if(!this.ok())return;
+    const t=now();
+    if(plungeClip){
+      const src=actx.createBufferSource();
+      src.buffer=plungeClip; src.connect(master); src.start(t);
+    }else{
+      for(const _ of plungeLayers(t,master)){ /* 준비 전에는 기존 방식으로 재생 */ }
+    }
+  },
   crash:function(){ if(!this.ok())return; const t=now();
     tone(t,"sine",85,28,0.28,0.85,0.002); hiss(t,"bandpass",900,400,1,0.2,0.6,0.002);
     tone(t+0.01,"triangle",1500,900,0.08,0.3,0.001); hiss(t+0.1,"lowpass",2500,500,1,0.3,0.3,0.01); },
@@ -12696,7 +12771,8 @@ const SFX={
     hiss(t,"highpass",2000,4000,1,0.22,0.16,0.01); tone(t,"triangle",600,1200,0.14,0.14,0.005); },
   cone:function(){ if(!this.ok())return; const t=now();
     tone(t,"sine",330,240,0.13,0.4,0.002); hiss(t,"bandpass",1000,700,2,0.04,0.3,0.001); tone(t+0.09,"sine",260,200,0.1,0.15,0.002); },
-  start:function(){ if(!this.ok())return; const t=now();
+  // 첫 입력 직후에는 오디오가 열리는 중이어도 출발음 한 번을 예약한다.
+  start:function(){ if(!actx||!audioAllowed())return; const t=now();
     hiss(t,"bandpass",1200,1200,4,0.03,0.3,0.001); hiss(t+0.09,"bandpass",900,900,4,0.03,0.3,0.001);
     hiss(t+0.2,"bandpass",300,2500,1,0.6,0.2,0.05); },
   gameOver:function(){ if(!this.ok())return; const t=now();
@@ -12708,7 +12784,7 @@ const SFX={
 };
 /* ---- 연속음 ---- */
 function audioUpdate(sp,dt){
-  if(!actx||muted)return;
+  if(!SFX.ok())return;
   const n=clamp(sp/MAXV,0,1),wv=world3D.getState(),worldQuiet=1-wv.silence*.94;
   rumble.g.gain.value=(P.ground?1:0.12)*(0.02+n*0.10)*(running?1:0)*worldQuiet*(P.batt>0?2.4:1);
   rumble.f.frequency.value=90+n*280;
@@ -12723,8 +12799,7 @@ function audioUpdate(sp,dt){
 }
 document.getElementById("sound").addEventListener("click",function(){
   muted=!muted; this.textContent=muted?"—":"♪";
-  if(master) master.gain.value=muted?0:0.9;
-  if(!muted) audioStart();
+  audioStart();
 });
 
 /* ==================================================================
@@ -12743,11 +12818,23 @@ function markIntroFrameReady(){
 function setPaused(v){
   if(!running||story.ending)v=false;gamePaused=!!v;pauseBtn.classList.toggle('paused',gamePaused);pauseBtn.textContent=gamePaused?'▶':'Ⅱ';RiderLocale.attr(pauseBtn, 'aria-label', gamePaused?'계속하기':'일시정지');
   if(!gamePaused && document.activeElement===pauseBtn)pauseBtn.blur();
-  if(gamePaused){P.steerT=P.crouchT=0;P.hold=0;stickEl.classList.remove('on');touchId=null;mouseDown=false;}else{last=performance.now();audioStart();}
+  if(gamePaused){P.steerT=P.crouchT=0;P.hold=0;stickEl.classList.remove('on');touchId=null;mouseDown=false;syncAudio();}else{last=performance.now();audioStart();}
 }
 function togglePause(){setPaused(!gamePaused);}
 pauseBtn.addEventListener('click',e=>{e.stopPropagation();togglePause();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!story.ending)setPaused(true);});
+function syncPageAudio(){
+  if((document.hidden||audioAway)&&running&&!story.ending)setPaused(true);
+  else syncAudio();
+}
+document.addEventListener('visibilitychange',syncPageAudio);
+addEventListener('pagehide',()=>{audioAway=true;syncPageAudio();});
+addEventListener('pageshow',()=>{audioAway=false;syncPageAudio();});
+addEventListener('focus',syncAudio);
+function wakeOnInput(){
+  if(audioAllowed()&&audioInterrupted())syncAudio();
+}
+for(const event of ['pointerdown','touchend','keydown'])
+  addEventListener(event,wakeOnInput,{capture:true,passive:true});
 function start(){
   if(!introEl.classList.contains("hide")&&!introCanStart)return;
   endingEl.classList.remove("show");endingEl.classList.add("hide");
