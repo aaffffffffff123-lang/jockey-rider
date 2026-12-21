@@ -496,6 +496,14 @@ body.arena.game-on #arenaHud{display:flex}
   #login [hidden],#riderStatus[hidden],body:not(.device-rider) #linkRider,.boardonly #linkRider,.boardonly .modeBack {display:none}
   #riderStatus {position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#29251c;color:#fff;padding:10px 16px;border-radius:6px;font-size:14px;pointer-events:none;white-space:nowrap}
   #over .card {max-height:100%;overflow-y:auto;overscroll-behavior:contain}
+@supports not (inset: 0) {
+  #app, #hud, #rush, #flash, #boostfx, #stick .ring, .sheet, .poster, #ending, #count {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  .poster .frame {
+    top: 10px; right: 10px; bottom: 10px; left: 10px;
+  }
+}
 </style>
 
 <style>

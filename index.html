@@ -355,6 +355,14 @@ if (!window.CSS || !CSS.supports || !CSS.supports('touch-action', 'pan-x pan-y')
   .rideTools .rankBtn {margin:0;min-height:40px;padding:8px 12px}
   @media(max-width:900px){.pkeys{left:50%;bottom:calc(128px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:95vw}}
   @media(max-height:450px){.heroHead{top:12px}.pkeys{display:none}.heroBottom{bottom:calc(8px + env(safe-area-inset-bottom))}}
+@supports not (inset: 0) {
+  #app, #hud, #rush, #flash, #boostfx, #stick .ring, .sheet, .poster, #ending {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  .poster .frame {
+    top: 10px; right: 10px; bottom: 10px; left: 10px;
+  }
+}
 </style>
 
 <style>
