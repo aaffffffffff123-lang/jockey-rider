@@ -30,6 +30,10 @@ The original copyright header is also retained in the embedded script.
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>/* 한국에는 게임을 제공하지 않습니다. 내용은 /arcade/region.js 에 있습니다. */
+(function(){var k=/[?&](me|region)=/.test(location.search);
+try{k=k||/^(Asia\/Seoul|ROK)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)||/^KR/.test(localStorage.getItem('hg-country'))}catch(e){}
+document.write('<script src="/arcade/region.js"'+(k?'':' async')+'><\/script>')})();</script>
 <meta name="color-scheme" content="only light">
 
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
